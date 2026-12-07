@@ -1,5 +1,6 @@
 // dsh-media-desk host 半片：/media-desk/* 接口、文件服务和模型调用。
 import { createReadStream } from 'node:fs'
+import { pipeline } from 'node:stream'
 import { execFile } from 'node:child_process'
 import { stat, writeFile } from 'node:fs/promises'
 import { dirname, extname, join } from 'node:path'
@@ -56,7 +57,7 @@ async function readJson(req) {
 }
 
 /** 支持 Range，视频才能正常拖动和循环。 */
-async function sendFile(req, res, file) {
+export async function sendFile(req, res, file) {
   const type = MIME[extname(file).toLowerCase()]
   if (!type) return json(res, 404, { error: tr('不支持的文件类型') })
   let info
@@ -81,12 +82,12 @@ async function sendFile(req, res, file) {
     res.statusCode = 206
     res.setHeader('content-range', `bytes ${start}-${end}/${info.size}`)
     res.setHeader('content-length', end - start + 1)
-    return createReadStream(file, { start, end }).pipe(res)
+    return pipeline(createReadStream(file, { start, end }), res, () => {})
   }
   res.statusCode = 200
   res.setHeader('content-length', info.size)
   if (req.method === 'HEAD') return res.end()
-  return createReadStream(file).pipe(res)
+  return pipeline(createReadStream(file), res, () => {})
 }
 
 function engineLabel(ctx) {
