@@ -5,7 +5,7 @@ import { downloadCover } from './cover.js'
 import { cancelProduce, closeItem, dispatchOps, regenAsset, revealSaved, runProduce, saveProduced, setDesk, toast, useDesk, watchProduction } from './desk.js'
 import { plural, t } from './i18n.js'
 import { Icon, IconButton } from './ui.jsx'
-import { SPRING_SNAP, SPRING_SOFT, STYLE_CATEGORIES, fmtDate, fmtWhen, reducedMotion, renderMarkdown, styleIcon, textLength, toLocalInput } from './util.js'
+import { EMPTY, SPRING_SNAP, SPRING_SOFT, STYLE_CATEGORIES, fmtDate, fmtWhen, reducedMotion, renderMarkdown, styleIcon, textLength, toLocalInput } from './util.js'
 
 const isBusy = asset => ['pending', 'running'].includes(asset?.status)
 
@@ -107,7 +107,7 @@ const FORMAT_OPTIONS = [
 function IdeaCard({ item, live, settings }) {
   const production = item.production
   const running = production?.status === 'running'
-  const styles = useDesk(s => s.state.styles ?? [])
+  const styles = useDesk(s => s.state.styles) ?? EMPTY
   const activeId = useDesk(s => s.state.activeStyleId)
   const [draw, setDraw] = React.useState(null)
   React.useEffect(() => setDraw(null), [item.id])

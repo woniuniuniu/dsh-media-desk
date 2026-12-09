@@ -45,6 +45,8 @@ export function ChatPanel({ itemId, head, top = null, suggestions, placeholder, 
   const thinking = useDesk(s => s.thinking)
   const quote = useDesk(s => s.chatQuote)
   const [text, setText] = React.useState('')
+  // 这段是粘进来的还是自己打的：粘贴进来的整段素材，里面的链接不用去读
+  const pasted = React.useRef(false)
   const scroller = React.useRef(null)
   const input = React.useRef(null)
 
@@ -64,8 +66,10 @@ export function ChatPanel({ itemId, head, top = null, suggestions, placeholder, 
   const send = (value) => {
     const message = (value ?? text).trim()
     if (!message || thinking || disabled) return
+    const wasPasted = pasted.current
+    pasted.current = false
     setText('')
-    sendChat(message)
+    sendChat(message, { pasted: wasPasted })
   }
   const lastBot = [...chat].reverse().find(m => m.role === 'assistant')
 
@@ -103,6 +107,7 @@ export function ChatPanel({ itemId, head, top = null, suggestions, placeholder, 
           disabled={disabled}
           placeholder={placeholder}
           onChange={e => setText(e.target.value)}
+          onPaste={(e) => { if ((e.clipboardData?.getData('text') ?? '').length > 200) pasted.current = true }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault()

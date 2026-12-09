@@ -137,8 +137,6 @@ body[data-ds-dark-theme] .md-root { color-scheme: dark; }
 .md-node:hover, .md-node:focus-within { z-index: 6; }
 .md-node.is-selected { z-index: 8; }
 .md-node.is-dragging { z-index: 20; transition: none; }
-.md-node.is-dim { opacity: .13; filter: saturate(.4); }
-.md-node.is-dim:hover { opacity: .85; filter: none; }
 .md-pop { will-change: transform; }
 
 .md-node .md-card { transform: rotate(var(--r, 0deg)); transition: transform .5s cubic-bezier(.2, 1.3, .4, 1), box-shadow .3s var(--ease); }
@@ -843,3 +841,7 @@ button.md-receipt:hover { transform: translateX(2px); }
 .md-version { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 14px 0 4px; color: var(--ink3); font-size: 12px; line-height: 18px; }
 .md-version a { color: var(--accent, #6b5cff); text-decoration: none; }
 .md-version a:hover { text-decoration: underline; }
+/* 某一页渲染崩了：留住顶栏，给个出口，别整块白掉 */
+.md-crashed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.md-crashed-title { font-family: var(--serif); font-size: 19px; line-height: 28px; color: var(--ink); }
+.md-crashed-actions { display: flex; gap: 8px; margin-top: 10px; }

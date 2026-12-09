@@ -24,6 +24,12 @@ import { createVersionCheck } from './version.js'
 const ASSETS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets')
 const MAX_JSON = 4_000_000
 const MAX_UPLOAD = 250_000_000
+// 浏览器合成的视频封面：正常只有几百 KB，超过这个数就是别的东西
+const MAX_COVER = 12_000_000
+// 一次批量操作最多这么多条（清空示例、导入 CSV 都在一条之内）
+const MAX_OPS = 500
+// 一句话说清的改稿请求，正常不会超过这个长度
+const MAX_CHAT_CHARS = 20_000
 const MIME = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime' }
 const UPLOAD_EXT = Object.fromEntries(Object.entries(MIME).filter(([ext]) => ext !== '.jpeg').map(([ext, type]) => [type, ext]))
 
@@ -100,19 +106,54 @@ function outageNotice(ctx, wasDown, fallback) {
   return modelInfo(ctx) ? tr('模型暂时用不了，{fallback}。可以到设置里检查账号或密钥。', { fallback }) : tr('当前没有连接模型，{fallback}。', { fallback })
 }
 
+/** 助手消息里带的链接：最多读三条，读到的正文当素材，读不到就算了。 */
+const CHAT_LINK_LIMIT = 3
+const CHAT_LINK_CHARS = 8000
+// 贴进来的内容本身够长时，链接正文只是补充，不值得让助手等十几秒
+const LONG_PASTE_CHARS = 400
+
+function linksIn(message) {
+  const found = String(message).match(/https?:\/\/[^\s<>"'）)】]+/gi) ?? []
+  return [...new Set(found)].slice(0, CHAT_LINK_LIMIT)
+}
+
+/**
+ * 用户把链接丢给助手时，先把正文读回来。
+ * 没有这一步，模型只看得见一个网址，只能说「我读不到」。
+ * 几条链接并发读，慢的站点不会一条条拖时间。
+ * @param {string[]} links - 消息里的链接。
+ * @returns {Promise<{url: string, title: string|null, text: string, error?: string}[]>} 每条链接的读取结果。
+ */
+async function readLinks(links) {
+  return Promise.all(links.map(async (url) => {
+    try {
+      const page = await harvestText(url)
+      if (page.text.length < 40) return { url, title: page.title, text: '', error: tr('页面上没有可读的正文，可能需要登录') }
+      return { url, title: page.title, text: page.text.slice(0, CHAT_LINK_CHARS) }
+    } catch (err) {
+      return { url, title: null, text: '', error: err.message }
+    }
+  }))
+}
+
 async function chatTurn(ctx, store, desk, body) {
   const message = String(body.message || '').trim()
   if (!message) throw Object.assign(new Error(tr('消息为空')), { status: 400 })
+  if (message.length > MAX_CHAT_CHARS) throw Object.assign(new Error(tr('这条消息太长了，分几次说会更好', {})), { status: 400 })
   const focusId = typeof body.focusId === 'string' ? body.focusId : undefined
   const state = await store.read()
   const snapshot = JSON.parse(JSON.stringify(state))
+  const links = linksIn(message)
+  // 粘贴一整篇文章时里面常带链接：那不是「帮我读这篇」，读了只会白等十几秒
+  const pasted = body.pasted === true || message.length > LONG_PASTE_CHARS
+  const pages = links.length && !pasted ? await readLinks(links) : []
   let plan
   let engine = 'local'
   let notice = null
   const wasDown = modelStatus.ok === false
   try {
     const history = snapshot.chat.filter(row => (row.itemId ?? null) === (focusId ?? null))
-    const { system, user } = chatPrompts(snapshot, message, { focusId, history })
+    const { system, user } = chatPrompts(snapshot, message, { focusId, history, pages })
     const editing = snapshot.items.find(row => row.id === focusId)?.production?.status === 'done'
     const { text, model } = await callModel(ctx, { system, user, maxTokens: editing ? 8000 : 2000, light: true, signal: AbortSignal.timeout(editing ? 240_000 : 90_000) })
     engine = model
@@ -242,8 +283,20 @@ async function importAccountRoute(ctx, store, desk, body) {
 async function addFromUrl(ctx, store, body) {
   const url = String(body.url || '').trim()
   const info = await harvest(url)
+  // 顺手把正文也抓下来：只存一句简介的话，之后成稿和助手都拿不到文章内容
+  let article = ''
+  try {
+    const { text } = await harvestText(url)
+    if (text.length >= 80) article = text
+  } catch {
+    // 抓不到正文不影响收藏，标题和简介已经够了
+  }
+  const note = String(body.note || '').trim()
+  const summary = note || info.description || ''
   const op = {
-    op: 'add_item', kind: 'web', title: body.title || info.title || url, body: body.note || info.description || '', url: info.url, source: info.siteName, tags: Array.isArray(body.tags) ? body.tags : [],
+    op: 'add_item', kind: 'web', title: body.title || info.title || url,
+    body: article ? [summary, article].filter(Boolean).join('\n\n') : summary,
+    url: info.url, source: info.siteName, tags: Array.isArray(body.tags) ? body.tags : [],
     media: info.image ? { src: info.image } : null,
   }
   return store.mutate(tr('收藏《{title}》', { title: op.title.slice(0, 12) }), (draft) => {
@@ -287,12 +340,12 @@ async function route(ctx, store, desk, req, res) {
 
   if ((method === 'GET' || method === 'HEAD') && path.startsWith('assets/')) {
     const name = path.slice('assets/'.length)
-    if (!/^[\w.-]+$/.test(name)) return json(res, 400, { error: tr('路径无效') })
+    if (!/^[\w.-]+$/.test(name) || name.includes('..')) return json(res, 400, { error: tr('路径无效') })
     return sendFile(req, res, join(ASSETS_DIR, name))
   }
   if ((method === 'GET' || method === 'HEAD') && path.startsWith('files/')) {
     const name = path.slice('files/'.length)
-    if (!/^[\w.-]+$/.test(name)) return json(res, 400, { error: tr('路径无效') })
+    if (!/^[\w.-]+$/.test(name) || name.includes('..')) return json(res, 400, { error: tr('路径无效') })
     await store.read()
     return sendFile(req, res, join(store.filesDir, name))
   }
@@ -341,12 +394,13 @@ async function route(ctx, store, desk, req, res) {
   const body = await readJson(req)
   switch (path) {
     case 'ops': {
+      if (!Array.isArray(body.ops) || body.ops.length > MAX_OPS) return json(res, 400, { error: tr('一次最多 {n} 个操作', { n: MAX_OPS }) })
       const label = typeof body.label === 'string' ? body.label : tr('操作')
       const result = await store.mutate(label, (draft) => {
         const applied = applyOps(draft, body.ops)
         return { ...applied, state: draft }
       }, { undoable: body.undoable !== false })
-      return json(res, 200, result)
+      return json(res, 200, { ...result, canUndo: store.undo.length > 0 })
     }
     case 'undo': {
       const label = await store.undoLast()
@@ -377,6 +431,8 @@ async function route(ctx, store, desk, req, res) {
       const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(body.videoCover ?? '')
       const videoCover = match ? Buffer.from(match[1], 'base64') : null
       if (videoCover && !(videoCover[0] === 0xff && videoCover[1] === 0xd8)) return json(res, 400, { error: tr('封面不是有效的图片') })
+      // 浏览器合成的封面撑死几 MB，太大的不是封面
+      if (videoCover && videoCover.length > MAX_COVER) return json(res, 400, { error: tr('封面太大了') })
       const saved = await saveProduction(item.production, { filesDir: store.filesDir, exportDir: resolveExportDir(settings.exportDir), videoCover })
       const next = await store.mutate('保存成稿', (draft) => {
         const target = draft.items.find(row => row.id === body.id)
@@ -490,7 +546,9 @@ export default {
             res.end()
             return
           }
-          json(res, err.status || 500, { error: err.message })
+          if (!err.status || err.status >= 500) console.warn('[dsh-media-desk]', req.method, req.url, err)
+          // 500 是工作台自己出问题，别把磁盘路径这类内部细节甩给界面
+          json(res, err.status || 500, { error: err.status ? err.message : tr('工作台出错了，稍后再试；细节在日志里') })
         }
       },
     }), 'dsh-media-desk: /media-desk routes')

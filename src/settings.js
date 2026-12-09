@@ -1,5 +1,5 @@
 // 工作台设置。密钥和内容数据分开存放，文件权限 600，也不会返回给浏览器。
-import { chmod, readFile, rename, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tr } from './i18n.js'
 
@@ -28,13 +28,23 @@ export class Settings {
 
   async read() {
     // 每次都读文件：桌面版和 Web 版可能同时运行
+    let text
     try {
-      const saved = JSON.parse(await readFile(this.file, 'utf8'))
-      this.value = { ...DEFAULTS, ...saved, image: { ...DEFAULTS.image, ...saved.image }, assistant: { ...DEFAULTS.assistant, ...(saved.assistant ?? {}) } }
+      text = await readFile(this.file, 'utf8')
     } catch (err) {
       if (err.code !== 'ENOENT') throw err
       this.value = structuredClone(DEFAULTS)
+      return this.value
     }
+    let saved
+    try {
+      saved = JSON.parse(text)
+    } catch {
+      // 设置文件坏了不能连累整个工作台：留一份现场，按默认值继续
+      await copyFile(this.file, `${this.file}.corrupt-${Date.now()}`).catch(() => {})
+      saved = {}
+    }
+    this.value = { ...DEFAULTS, ...saved, image: { ...DEFAULTS.image, ...(saved.image ?? {}) }, assistant: { ...DEFAULTS.assistant, ...(saved.assistant ?? {}) } }
     return this.value
   }
 

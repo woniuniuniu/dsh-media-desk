@@ -85,7 +85,8 @@ export function applyRevision(production, revise, { canDraw = true } = {}) {
   }
   if (typeof revise?.article === 'string' && revise.article.trim()) {
     production.article = revise.article.replace(/^\s*#\s+.*\n?/, '').trim().slice(0, 200000)
-    receipts.push(tr('重写了脚本'))
+    // 文章体裁不说「脚本」，回执跟着这篇的体裁走
+    receipts.push(tr((production.format ?? 'script') === 'article' ? '重写了文章' : '重写了脚本'))
   } else if (Array.isArray(revise?.edits)) {
     let changed = 0
     for (const edit of revise.edits.slice(0, 20)) {
@@ -94,10 +95,13 @@ export function applyRevision(production, revise, { canDraw = true } = {}) {
         production.article = production.article.replace(edit.find, () => edit.replace)
         changed += 1
       } else {
-        errors.push(tr('脚本里没找到「{text}」', { text: edit.find.slice(0, 16) }))
+        errors.push(tr((production.format ?? 'script') === 'article' ? '文章里没找到「{text}」' : '脚本里没找到「{text}」', { text: edit.find.slice(0, 16) }))
       }
     }
-    if (changed) receipts.push(tr(changed === 1 ? '改了脚本的 1 处' : '改了脚本的 {n} 处', { n: changed }))
+    if (changed) {
+      const what = (production.format ?? 'script') === 'article' ? '文章' : '脚本'
+      receipts.push(tr(changed === 1 ? `改了${what}的 1 处` : `改了${what}的 {n} 处`, { n: changed }))
+    }
   }
   const coverPrompt = text(revise?.cover?.prompt, 1200)
   if (coverPrompt && production.cover) {
@@ -146,7 +150,8 @@ export class Producer {
     this.generate = generate
     this.ready = ready
     this.jobs = new Map()
-    this.assets = new Set()
+    // 单张重画：key 是「成稿 id:目标」，value 是这一张自己的取消开关
+    this.assets = new Map()
   }
 
   isRunning(id) {
@@ -167,42 +172,76 @@ export class Producer {
     }
   }
 
-  patch(id, mutate) {
-    return this.store.mutate('成稿', (state) => {
+  /**
+   * 改这篇成稿的某个字段。
+   * stamp 是这根产出线的标记（开始成稿时写下的 startedAt）：重新成稿后旧任务还活着的话，
+   * 它的落盘动作会被认出来并丢掉，不会把旧图盖到新稿上。
+   * @returns {Promise<boolean>} 这次修改是否真的落到了对应的那根产出线上。
+   */
+  async patch(id, mutate, stamp = null) {
+    let applied = false
+    await this.store.mutate('成稿', (state) => {
       const item = state.items.find(row => row.id === id)
-      if (item?.production) mutate(item.production, item)
+      if (!item?.production) return state
+      if (stamp && item.production.startedAt !== stamp) return state
+      mutate(item.production, item)
+      applied = true
       return state
     }, { undoable: false })
+    return applied
   }
 
   async start(id, { withImages } = {}) {
+    // 两个请求同时点「一键成稿」时，必须在任何 await 之前占住位置：
+    // 否则两边都读到「还没在跑」，会把同一篇稿子生成两遍，白烧一份生图额度
     if (this.jobs.has(id)) return false
-    const state = await this.store.read()
-    const item = state.items.find(row => row.id === id)
-    if (!item) throw Object.assign(new Error(tr('找不到这条灵感')), { status: 404 })
-    // 单次选择优先；没传就按设置里的默认值
-    const settings = await this.settings.read()
-    const draw = typeof withImages === 'boolean' ? withImages : settings.generateImages !== false
-    const job = { stage: 'brief', text: '', planText: '', controller: new AbortController(), withImages: draw }
+    const job = { stage: 'brief', text: '', planText: '', controller: new AbortController(), withImages }
     this.jobs.set(id, job)
-    await this.store.mutate('开始成稿', (draft) => {
-      const target = draft.items.find(row => row.id === id)
-      // 重新成稿后还存回原来的文件夹，不会每做一次多出一个
-      const { savedPath, savedHashes } = target.production ?? {}
-      target.production = { status: 'running', stage: 'brief', withImages: draw, startedAt: new Date().toISOString(), format: draftFormat(draft.draftFormat), title: target.title, article: '', cover: null, images: [], shots: [], ...(savedPath ? { savedPath, savedHashes } : {}) }
-      return draft
-    }, { undoable: false })
+    let settings
+    try {
+      settings = await this.settings.read()
+      // 单次选择优先；没传就按设置里的默认值
+      job.withImages = typeof withImages === 'boolean' ? withImages : settings.generateImages !== false
+      const state = await this.store.read()
+      if (!state.items.some(row => row.id === id)) throw Object.assign(new Error(tr('找不到这条灵感')), { status: 404 })
+    } catch (err) {
+      // 占位后检查失败：把位置还回去，别人还能重试
+      if (this.jobs.get(id) === job) this.jobs.delete(id)
+      throw err
+    }
+    const draw = job.withImages
+    // 这一轮产出线的标记：旧任务即使还没跑完，也不能再往这上面写
+    const stamp = new Date().toISOString()
+    try {
+      await this.store.mutate('开始成稿', (draft) => {
+        const target = draft.items.find(row => row.id === id)
+        // 重新成稿后还存回原来的文件夹，不会每做一次多出一个
+        const { savedPath, savedHashes } = target.production ?? {}
+        target.production = { status: 'running', stage: 'brief', withImages: draw, startedAt: stamp, format: draftFormat(draft.draftFormat), title: target.title, article: '', cover: null, images: [], shots: [], ...(savedPath ? { savedPath, savedHashes } : {}) }
+        return draft
+      }, { undoable: false })
+    } catch (err) {
+      if (this.jobs.get(id) === job) this.jobs.delete(id)
+      throw err
+    }
+    job.stamp = stamp
     // 不等待：浏览器靠轮询拿进度
-    this.run(id, job).catch(() => {}).finally(() => this.jobs.delete(id))
+    // 收尾时只清自己那一格：取消后马上重开的话，这里不能把新任务的位置也删掉
+    this.run(id, job).catch(() => {}).finally(() => { if (this.jobs.get(id) === job) this.jobs.delete(id) })
     return true
   }
 
   async cancel(id) {
     this.jobs.get(id)?.controller.abort()
+    // 单张重画不是成稿那条线，也要一起停掉
+    for (const [key, controller] of this.assets) {
+      if (key.startsWith(`${id}:`)) controller.abort()
+    }
   }
 
   async run(id, job) {
     const { signal } = job.controller
+    const stamp = job.stamp
     try {
       const settings = await this.settings.read()
       const state = await this.store.read()
@@ -242,7 +281,7 @@ export class Producer {
         production.images = plan.images.map(row => ({ ...row, status: initial }))
         production.shots = plan.shots.map(row => ({ ...row, status: initial }))
         if (!configured && draw) production.needsProvider = true
-      })
+      }, stamp)
 
       // 策划案定了之后，文章和所有画面同时开工
       const writeArticle = async () => {
@@ -267,7 +306,7 @@ export class Producer {
           production.aiArticle = article
           production.engine = engine
           production.notice = notice
-        })
+        }, stamp)
       }
 
       const tasks = [writeArticle()]
@@ -278,7 +317,7 @@ export class Producer {
           while (next < targets.length && !signal.aborted) {
             const target = targets[next]
             next += 1
-            await this.renderAsset(id, target, settings, signal)
+            await this.renderAsset(id, target, settings, stamp, signal)
           }
         }
         for (let i = 0; i < CONCURRENCY; i += 1) tasks.push(worker())
@@ -288,7 +327,8 @@ export class Producer {
 
       await this.store.mutate('完成成稿', (draft) => {
         const target = draft.items.find(row => row.id === id)
-        if (!target?.production) return draft
+        // 这篇已经在跑新一轮了：旧的这一轮不许把状态改成「完成」
+        if (!target?.production || target.production.startedAt !== stamp) return draft
         target.production.status = 'done'
         target.production.stage = 'done'
         target.production.finishedAt = new Date().toISOString()
@@ -304,7 +344,7 @@ export class Producer {
         for (const asset of [production.cover, ...production.images ?? [], ...production.shots ?? []]) {
           if (asset && ['pending', 'running'].includes(asset.status)) asset.status = 'idle'
         }
-      })
+      }, stamp)
     }
   }
 
@@ -324,7 +364,7 @@ export class Producer {
     }
   }
 
-  async renderAsset(id, target, settings, signal) {
+  async renderAsset(id, target, settings, stamp, signal) {
     let prompt = null
     await this.patch(id, (production) => {
       const asset = assetAt(production, target)
@@ -332,10 +372,11 @@ export class Producer {
       asset.status = 'running'
       asset.error = null
       prompt = fullPrompt(production, target, asset)
-    })
+    }, stamp)
     if (!prompt) return
     try {
       const { buffer, ext } = await this.generateWithRetry(settings.image, prompt, signal)
+      if (signal?.aborted) return
       const name = `${newId('g')}${ext}`
       await writeFile(join(this.store.filesDir, name), buffer)
       await this.patch(id, (production) => {
@@ -343,7 +384,7 @@ export class Producer {
         if (!asset) return
         asset.status = 'done'
         asset.src = `media-desk/files/${name}`
-      })
+      }, stamp)
     } catch (err) {
       if (signal?.aborted) return
       await this.patch(id, (production) => {
@@ -351,7 +392,7 @@ export class Producer {
         if (!asset) return
         asset.status = 'failed'
         asset.error = err.message
-      })
+      }, stamp)
     }
   }
 
@@ -361,16 +402,21 @@ export class Producer {
     if (!this.ready(settings)) throw Object.assign(new Error(tr('还没有接入生图模型')), { status: 400 })
     if (!parseTarget(target)) throw Object.assign(new Error(tr('目标无效')), { status: 400 })
     const key = `${id}:${target}`
-    if (this.assets.has(key)) return
+    // 正在成稿时整条线会自己画这张，单独再点一次只会画两遍
+    if (this.assets.has(key) || this.jobs.has(id)) return
     const state = await this.store.read()
     const production = state.items.find(row => row.id === id)?.production
     if (!production || !assetAt(production, target)) throw Object.assign(new Error(tr('找不到这张图')), { status: 404 })
-    this.assets.add(key)
-    await this.patch(id, (next) => { assetAt(next, target).status = 'running' })
-    this.renderAsset(id, target, settings).catch(() => {}).finally(() => this.assets.delete(key))
+    // 单张重画也要能被「取消」停掉：用自己的取消开关，和成稿那条线互不影响
+    const controller = new AbortController()
+    this.assets.set(key, controller)
+    await this.patch(id, (next) => { assetAt(next, target).status = 'running' }, production.startedAt ?? null)
+    // 不等待：接口立刻返回，界面靠轮询看进度（画一张可能要几十秒）
+    this.renderAsset(id, target, settings, production.startedAt ?? null, controller.signal)
+      .catch(() => {})
+      .finally(() => { if (this.assets.get(key) === controller) this.assets.delete(key) })
   }
 
-  /** Host 重启后，没人在跑的「进行中」不能一直转圈。 */
   /** Host 重启后，把上次没做完的成稿都标成中断，卡片不会一直显示「正在成稿」。 */
   async settleAll() {
     const state = await this.store.read()
@@ -396,6 +442,6 @@ export class Producer {
   }
 
   anyAssetActive(id) {
-    return [...this.assets].some(key => key.startsWith(`${id}:`))
+    return [...this.assets.keys()].some(key => key.startsWith(`${id}:`))
   }
 }

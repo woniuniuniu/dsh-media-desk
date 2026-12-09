@@ -20,6 +20,10 @@ export const CORE = {
   '工作台加载失败：{error}': 'Couldn’t load Media Desk: {error}',
   '重试': 'Retry',
   '正在铺开灵感…': 'Loading your ideas…',
+  '这一页出了点问题': 'This view ran into a problem',
+  '你的内容都还在。可以回到灵感页，或者刷新页面再看。': 'Your content is safe. Go back to Ideas, or reload the page.',
+  '回到灵感': 'Back to Ideas',
+  '刷新页面': 'Reload',
 
   // 示例数据
   '现在看到的内容都是示例，可以一键清空': 'You’re looking at sample data. Clear it whenever you’re ready.',

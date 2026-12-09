@@ -2,6 +2,9 @@ import { EN } from './en/index.js'
 import { lang, t } from './i18n.js'
 
 // 这些表只放中文原文，显示时再用 t() 翻译
+// 空列表的固定引用：useDesk 的选择器返回新数组会触发无限重渲染
+export const EMPTY = Object.freeze([])
+
 export const STATUSES = ['idea', 'outline', 'draft', 'ready', 'published']
 export const STATUS_LABEL = { idea: '灵感', outline: '大纲', draft: '草稿', ready: '待发布', published: '已发布' }
 export const KIND_LABEL = { image: '图片', video: '视频', web: '网页', quote: '金句', note: '笔记' }

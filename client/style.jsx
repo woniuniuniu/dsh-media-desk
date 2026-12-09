@@ -4,7 +4,7 @@ import { dispatchOps, exportSkills, extractStyle, learnSkills, setDesk, useDesk 
 import { ConnectDialog } from './connect.jsx'
 import { lang, t, useLang } from './i18n.js'
 import { Dialog, Icon, IconButton } from './ui.jsx'
-import { STYLE_CATEGORIES, hash, styleIcon } from './util.js'
+import { EMPTY, STYLE_CATEGORIES, hash, styleIcon } from './util.js'
 
 function AddStyleDialog({ initialTab, onClose, onConnect }) {
   const [tab, setTab] = React.useState(initialTab)
@@ -101,7 +101,8 @@ function StyleCard({ style, active }) {
 
 export function StyleView() {
   useLang()
-  const styles = useDesk(s => s.state.styles ?? [])
+  // 这里必须返回同一份引用：每次新建空数组会让组件无限重渲染
+  const styles = useDesk(s => s.state.styles) ?? EMPTY
   const activeId = useDesk(s => s.state.activeStyleId)
   const skills = useDesk(s => s.state.skills)
   const [adding, setAdding] = React.useState(null)

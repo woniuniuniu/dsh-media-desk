@@ -3,7 +3,7 @@ import React from 'react'
 import { setDesk } from './desk.js'
 import { t } from './i18n.js'
 import { Icon } from './ui.jsx'
-import { KIND_LABEL, STATUS_LABEL, displayItem, hash, relativeDay } from './util.js'
+import { KIND_LABEL, STATUS_LABEL, displayItem, relativeDay } from './util.js'
 
 export function Media({ item, autoPlay = false, controls = false, onFirstFrame }) {
   const ref = React.useRef(null)
@@ -39,7 +39,6 @@ export function Card({ item: raw, onOpen }) {
   const running = item.production?.status === 'running'
   const [hover, setHover] = React.useState(false)
   const hasMedia = Boolean(item.media) && ['image', 'video', 'web'].includes(item.kind)
-  const lines = hash(item.id) % 2 === 0
 
   return (
     <article
@@ -71,7 +70,7 @@ export function Card({ item: raw, onOpen }) {
         <div className="md-card-note">
           {item.rel ? <span className="md-card-rel">{item.rel}</span> : null}
           <h3>{item.title}</h3>
-          {item.body ? <p className={lines ? 'is-ruled' : ''}>{item.body}</p> : null}
+          {item.body ? <p>{item.body}</p> : null}
         </div>
       ) : (
         <div className="md-card-caption"><h3>{item.title}</h3></div>

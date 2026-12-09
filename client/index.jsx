@@ -184,7 +184,9 @@ function Desk() {
         <main className="md-content" key={view}>
           {error ? (
             <div className="md-page"><p className="md-muted">{t('工作台加载失败：{error}', { error })}</p><button type="button" className="md-btn" onClick={loadDesk}>{t('重试')}</button></div>
-          ) : ready ? <Active /> : <div className="md-loading"><span className="md-shimmer">{t('正在铺开灵感…')}</span></div>}
+          ) : ready ? (
+            <Boundary resetKey={view} onHome={() => setDesk({ view: 'home', focusId: null })}><Active /></Boundary>
+          ) : <div className="md-loading"><span className="md-shimmer">{t('正在铺开灵感…')}</span></div>}
         </main>
         {ready ? <Studio /> : null}
       </div>
@@ -196,6 +198,44 @@ function Desk() {
       <Toast />
     </div>
   )
+}
+
+/**
+ * 某一页渲染崩了不该把整个工作台变成白屏：
+ * 接住错误，留住顶栏和导航，给一个回到首页的出口。
+ */
+class Boundary extends React.Component {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+
+  componentDidCatch(error, info) {
+    console.error('[dsh-media-desk] 界面渲染出错', error, info?.componentStack)
+  }
+
+  componentDidUpdate(prev) {
+    // 换到别的页面时自动重来一次
+    if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null })
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="md-page md-crashed" role="alert">
+        <p className="md-crashed-title">{t('这一页出了点问题')}</p>
+        <p className="md-muted">{t('你的内容都还在。可以回到灵感页，或者刷新页面再看。')}</p>
+        <div className="md-crashed-actions">
+          <button type="button" className="md-btn is-primary" onClick={() => { this.setState({ error: null }); this.props.onHome?.() }}>{t('回到灵感')}</button>
+          <button type="button" className="md-btn" onClick={() => window.location.reload()}>{t('刷新页面')}</button>
+        </div>
+      </div>
+    )
+  }
 }
 
 function PanelIcon({ size }) {
