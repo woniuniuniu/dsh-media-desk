@@ -24,6 +24,7 @@
   <img alt="Mac 桌面版与网页版" src="https://img.shields.io/badge/Mac%20%E6%A1%8C%E9%9D%A2%E7%89%88-%E7%BD%91%E9%A1%B5%E7%89%88-111?style=flat-square">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/MIT-%E5%BC%80%E6%BA%90-111?style=flat-square"></a>
   <a href="https://github.com/woniuniuniu/dsh-media-desk/stargazers"><img alt="Star" src="https://img.shields.io/github/stars/woniuniuniu/dsh-media-desk?style=flat-square&color=111&label=Star"></a>
+  <a href="https://github.com/woniuniuniu/dsh-media-desk/actions/workflows/dshq.yml"><img src="https://raw.githubusercontent.com/woniuniuniu/dsh-media-desk/gh-pages/dshq.svg" alt="dshq" height="20"></a>
 </p>
 
 <br>
