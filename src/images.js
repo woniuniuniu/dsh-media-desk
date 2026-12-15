@@ -456,10 +456,111 @@ async function requestWan(image, prompt, fetchImpl, signal, pollIntervalMs = 300
   }
 }
 
+/** Atlas Cloud 用户可能贴文字接口的 /v1、/api/v1 或完整提交、查询地址，统一归一成域名根。 */
+function atlasRoot(baseUrl) {
+  return String(baseUrl ?? '').trim().replace(/\/+$/, '')
+    .replace(/\/api\/v1\/model\/(?:generateImage|prediction\/[^/]+)$/i, '')
+    .replace(/\/(?:api\/)?v1$/i, '')
+}
+
+/** Atlas Cloud 生图提交端点。 */
+export function atlasSubmitEndpoint(baseUrl) {
+  return `${atlasRoot(baseUrl)}/api/v1/model/generateImage`
+}
+
+/** Atlas Cloud 任务查询端点。 */
+export function atlasTaskEndpoint(baseUrl, id) {
+  return `${atlasRoot(baseUrl)}/api/v1/model/prediction/${encodeURIComponent(id)}`
+}
+
+function atlasError(data, image) {
+  const value = data?.message ?? data?.msg ?? data?.error?.message ?? data?.error ?? ''
+  return redact(typeof value === 'string' ? value : JSON.stringify(value), image.apiKey)
+}
+
+async function atlasReply(res, image) {
+  const raw = await res.text()
+  let data = null
+  try {
+    data = JSON.parse(raw)
+  } catch {
+    // 网关偶尔返回 HTML 错误页
+  }
+  if (!res.ok) {
+    const error = new Error(explain(res.status, atlasError(data, image)))
+    error.status = res.status
+    error.retryable = res.status >= 500
+    throw error
+  }
+  // 业务错误也可能放在 200 的 code 里
+  if (data?.code !== undefined && Number(data.code) !== 200) throw new Error(explain(Number(data.code), atlasError(data, image)))
+  return data?.data ?? null
+}
+
+/** Atlas Cloud 任务成功就下载 outputs[0]，失败给出原因，其余状态继续等。 */
+async function atlasResult(task, image, fetchImpl, signal) {
+  const status = String(task?.status ?? '').toLowerCase()
+  if (['completed', 'succeeded'].includes(status)) {
+    const url = Array.isArray(task.outputs) ? task.outputs.find(row => typeof row === 'string' && row) : null
+    if (!url) throw new Error(tr('生图服务没有返回图片'))
+    return downloadImage({ url }, image, fetchImpl, signal)
+  }
+  if (['failed', 'canceled', 'cancelled'].includes(status)) {
+    throw new Error(tr('生图任务失败：{reason}', { reason: atlasError(task, image) || status }))
+  }
+  return null
+}
+
+/** Atlas Cloud 异步：POST generateImage 拿 prediction id，再轮询 prediction/{id}，成功后下载 outputs[0]。 */
+async function requestAtlas(image, prompt, fetchImpl, signal, pollIntervalMs = 3000) {
+  const extra = image.extra ? JSON.parse(image.extra) : {}
+  const size = bailianSize(image.size)
+  const submit = await fetchImpl(atlasSubmitEndpoint(image.baseUrl), {
+    method: 'POST',
+    headers: { authorization: `Bearer ${image.apiKey}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: image.model, prompt, ...(size ? { size } : {}), ...extra }),
+    redirect: 'error',
+    signal,
+  })
+  const submitted = await atlasReply(submit, image)
+  const id = submitted?.id
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,200}$/.test(id)) throw new Error(tr('生图任务编号无效'))
+
+  // 拿到编号后只重试查询，不再重新提交计费任务
+  try {
+    const done = await atlasResult(submitted, image, fetchImpl, signal)
+    if (done) return done
+    let failures = 0
+    for (;;) {
+      await sleep(Math.max(1, pollIntervalMs), signal)
+      let task
+      try {
+        const res = await fetchImpl(atlasTaskEndpoint(image.baseUrl, id), {
+          headers: { authorization: `Bearer ${image.apiKey}` },
+          redirect: 'error',
+          signal,
+        })
+        task = await atlasReply(res, image)
+      } catch (err) {
+        if (signal?.aborted) throw err
+        if ((err.name === 'TypeError' || err.status === 429 || err.retryable) && ++failures < 5) continue
+        throw err
+      }
+      failures = 0
+      const result = await atlasResult(task, image, fetchImpl, signal)
+      if (result) return result
+    }
+  } catch (err) {
+    if (signal?.aborted) throw signal.reason ?? err
+    throw permanent(new Error(redact(err.message, image.apiKey)))
+  }
+}
+
 async function requestOnce(image, prompt, fetchImpl, signal, options) {
   if (image.protocol === 'openai' && isGeminiEndpoint(image.baseUrl)) return requestGemini(image, prompt, fetchImpl, signal)
   if (image.protocol === 'bailian') return requestBailian(image, prompt, fetchImpl, signal)
   if (image.protocol === 'wan') return requestWan(image, prompt, fetchImpl, signal, options.pollIntervalMs)
+  if (image.protocol === 'atlascloud') return requestAtlas(image, prompt, fetchImpl, signal, options.pollIntervalMs)
   return requestOpenAI(image, prompt, fetchImpl, signal, options.pollIntervalMs)
 }
 
