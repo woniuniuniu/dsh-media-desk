@@ -186,6 +186,8 @@ https://cdn.jsdelivr.net/gh/woniuniuniu/dsh-media-desk@main/index.json
 
 In Discover, select **Media Desk 2.9.0**. Check that the source is this GitHub repository and confirm installation.
 
+> **Do not install from npm with `dsh plugin ... add dsh-media-desk`.** As of 2026-12-15 the npm `latest` tag still points to `2.7.2`, which uses the old DSH 0.2.x auth interface and appears as "unauthorized / failed to load" on DSH 0.3. Use the plugin index above or the 2.9.0 release archive instead.
+
 Alternatively, [download 2.9.0](https://github.com/woniuniuniu/dsh-media-desk/releases/download/v2.9.0/dsh-media-desk-2.9.0.tgz). Quit Harness and run one command in the download directory. Dependency installation requires internet access.
 
 ```bash

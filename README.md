@@ -202,6 +202,8 @@ https://cdn.jsdelivr.net/gh/woniuniuniu/dsh-media-desk@main/index.json
 
 在「发现」中选择「自媒体工作台」，确认版本为 **2.9.0**、来源为本项目的 GitHub 仓库，再点安装。
 
+> **不要用 `dsh plugin ... add dsh-media-desk` 从 npm 安装。** npm registry 的 `latest` 目前仍是 `2.7.2`（2026-12-15 检查），那个版本按 DSH 0.2.x 的旧鉴权接口编写，在 DSH 0.3 上会提示「未授权」、面板打不开。请走上面的插件索引或 2.9.0 发布包。
+
 也可以[下载 2.9.0 安装包](https://github.com/woniuniuniu/dsh-media-desk/releases/download/v2.9.0/dsh-media-desk-2.9.0.tgz)，在下载目录打开终端。桌面版先完全退出应用，按所用版本任选一条执行，装好再重启。需要联网安装依赖。
 
 ```bash
