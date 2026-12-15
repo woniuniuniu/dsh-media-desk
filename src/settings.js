@@ -62,7 +62,7 @@ export class Settings {
       next.image.source = image.source
     }
     if (image.protocol !== undefined) {
-      if (!['openai', 'bailian', 'wan'].includes(image.protocol)) throw Object.assign(new Error(tr('生图协议无效')), { status: 400 })
+      if (!['openai', 'bailian', 'wan', 'atlascloud'].includes(image.protocol)) throw Object.assign(new Error(tr('生图协议无效')), { status: 400 })
       next.image.protocol = image.protocol
     }
     for (const key of ['model', 'size', 'quality']) {
@@ -84,6 +84,9 @@ export class Settings {
         url = url.replace(/\/api\/v1\/services\/aigc\/multimodal-generation\/generation$/i, '').replace(/\/api\/v1$/i, '')
       } else if (next.image.protocol === 'wan') {
         url = url.replace(/\/api\/v1\/(?:services\/aigc\/text2image\/image-synthesis|tasks\/[^/]+)$/i, '').replace(/\/api\/v1$/i, '')
+      } else if (next.image.protocol === 'atlascloud') {
+        // Atlas Cloud 文字接口是 /v1，生图在 /api/v1/model/…，统一存域名
+        url = url.replace(/\/api\/v1\/model\/(?:generateImage|prediction\/[^/]+)$/i, '').replace(/\/(?:api\/)?v1$/i, '')
       } else {
         url = url.replace(/\/images\/generations$/, '')
       }

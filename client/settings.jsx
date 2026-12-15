@@ -16,6 +16,7 @@ const PRESETS = [
   { id: 'bailian', label: '阿里云百炼', protocol: 'bailian', baseUrl: 'https://dashscope.aliyuncs.com', model: 'qwen-image-2.0-pro', size: '2688x1536', quality: '', extra: '' },
   { id: 'bailian-token', label: '百炼 Token Plan', protocol: 'bailian', baseUrl: 'https://token-plan.cn-beijing.maas.aliyuncs.com', model: 'qwen-image-3.0-pro', size: '1024x1024', quality: '', extra: '' },
   { id: 'wan', label: '百炼万相（异步）', protocol: 'wan', baseUrl: 'https://dashscope.aliyuncs.com', model: 'wan2.5-t2i-preview', size: '1280x1280', quality: '', extra: '' },
+  { id: 'atlascloud', label: 'Atlas Cloud', protocol: 'atlascloud', baseUrl: 'https://api.atlascloud.ai', model: 'bytedance/seedream-v5.0-flash/text-to-image', size: '2048x1152', quality: '', extra: '' },
   { id: 'custom', label: '其他自定义', protocol: 'openai', baseUrl: '', model: '', size: '', quality: '', extra: '' },
 ]
 
@@ -89,7 +90,7 @@ export function SettingsDialog() {
               <button type="button" key={preset.id} className={activePreset === preset.id ? 'is-on' : ''} onClick={() => setForm(f => ({ ...f, protocol: preset.protocol ?? f.protocol, apiKey: preset.baseUrl === f.baseUrl ? f.apiKey : '', baseUrl: preset.baseUrl, model: preset.model, size: preset.size, quality: preset.quality, extra: preset.extra }))}>{t(preset.label)}</button>
             ))}
           </div>
-          <small>{t('支持 OpenAI 兼容图片接口（/images/generations）、Gemini 原生接口和阿里云百炼。')}</small>
+          <small>{t('支持 OpenAI 兼容图片接口（/images/generations）、Gemini 原生接口、阿里云百炼和 Atlas Cloud。')}</small>
         </div>
         <label className="md-field">
           <span>{t('接口地址')}</span>
@@ -130,13 +131,14 @@ export function SettingsDialog() {
                   <option value="openai">{t('OpenAI 兼容')}</option>
                   <option value="bailian">{t('阿里云百炼')}</option>
                   <option value="wan">{t('百炼万相（异步）')}</option>
+                  <option value="atlascloud">Atlas Cloud</option>
                 </select>
               </label>
               {form.protocol !== 'openai' ? (
                 <label className="md-field">
                   <span>{t('尺寸')}</span>
-                  <input value={form.size} onChange={e => set('size', e.target.value)} placeholder={form.protocol === 'wan' ? '1280x1280' : '2688x1536'} />
-                  <small>{t('会转成百炼的 宽*高 格式；留空由模型自动选择。')}</small>
+                  <input value={form.size} onChange={e => set('size', e.target.value)} placeholder={form.protocol === 'wan' ? '1280x1280' : form.protocol === 'atlascloud' ? '2048x1152' : '2688x1536'} />
+                  <small>{form.protocol === 'atlascloud' ? t('会转成 宽*高 格式，要在所选模型支持的尺寸里；留空用模型默认尺寸。') : t('会转成百炼的 宽*高 格式；留空由模型自动选择。')}</small>
                 </label>
               ) : (
                 <div className="md-field-row">
@@ -151,7 +153,7 @@ export function SettingsDialog() {
               <label className="md-field">
                 <span>{t('附加参数（JSON）')}</span>
                 <input value={form.extra} onChange={e => set('extra', e.target.value)} placeholder={form.protocol === 'wan' ? '{"negative_prompt":"人物","prompt_extend":false}' : form.protocol === 'bailian' ? '{"prompt_extend":false,"watermark":false}' : '{"output_format":"jpeg"}'} />
-                {form.protocol === 'bailian' ? <small>{t('附加参数会并入百炼请求的 parameters。')}</small> : form.protocol === 'wan' ? <small>{t('附加参数会并入 parameters；negative_prompt 会放进 input。')}</small> : null}
+                {form.protocol === 'bailian' ? <small>{t('附加参数会并入百炼请求的 parameters。')}</small> : form.protocol === 'wan' ? <small>{t('附加参数会并入 parameters；negative_prompt 会放进 input。')}</small> : form.protocol === 'atlascloud' ? <small>{t('附加参数会并入 Atlas Cloud 请求体，如 output_format。')}</small> : null}
               </label>
             </> : <div className="md-field-row">
               <label className="md-field"><span>{t('尺寸')}</span><select value={form.toolSize} onChange={e => set('toolSize', e.target.value)}><option value="">{t('工具默认')}</option>{['1024x1024', '1024x1536', '1536x1024', 'auto'].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
