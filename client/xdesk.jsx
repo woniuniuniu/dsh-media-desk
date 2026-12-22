@@ -2,6 +2,7 @@ import React from 'react'
 import { articleAction, dispatchOps, openItem, setDesk, toast, useDesk } from './desk.js'
 import { lang } from './i18n.js'
 import { composeLink, postText, replyId } from './xdesk.js'
+import { Btn } from './ui.jsx'
 
 export function XDesk() {
   const en = lang() === 'en'
@@ -48,12 +49,12 @@ export function XDesk() {
       <input type="url" value={reply} disabled={busy} onChange={e => setReply(e.target.value.trim())} placeholder={l('回复时在此粘贴 X 原帖链接（可选）','Original X post URL for a reply (optional)')} />
       {reply && !replyId(reply) ? <small role="alert">{l('请粘贴含 /status/ 的 X 帖子链接','Enter an X post link containing /status/')}</small> : null}
       <div className="md-x-actions">
-        <button type="button" className="md-btn is-primary" disabled={busy || !body.trim() || Boolean(reply && !replyId(reply))} onClick={() => add(false)}>{l('加入候选稿','Save draft')}</button>
-        <button type="button" className="md-btn" disabled={busy || !body.trim() || Boolean(reply && !replyId(reply))} onClick={() => add(true)}>{l('AI 起草（消耗模型额度）','Draft with AI (uses credits)')}</button>
+        <Btn variant="primary" disabled={busy || !body.trim() || Boolean(reply && !replyId(reply))} onClick={() => add(false)}>{l('加入候选稿','Save draft')}</Btn>
+        <Btn disabled={busy || !body.trim() || Boolean(reply && !replyId(reply))} onClick={() => add(true)}>{l('AI 起草（消耗模型额度）','Draft with AI (uses credits)')}</Btn>
       </div>
     </section>
-    <div className="md-x-actions">{tabs.map(([id, name]) => <button type="button" key={id} className={'md-btn' + (tab === id ? ' is-primary' : '')} onClick={() => select(id)}>{name} · {items.filter(row => bucket(row) === id).length}</button>)}
-      <button type="button" className="md-link-btn" onClick={() => setDesk({ view:'insights', insightFilter:'X' })}>{l('查看复盘','Insights')}</button></div>
+    <div className="md-x-actions">{tabs.map(([id, name]) => <Btn key={id} variant={tab === id ? 'primary' : 'outline'} onClick={() => select(id)}>{name} · {items.filter(row => bucket(row) === id).length}</Btn>)}
+      <Btn variant="ghost" size="sm" onClick={() => setDesk({ view:'insights', insightFilter:'X' })}>{l('查看复盘','Insights')}</Btn></div>
     {rows.length ? rows.map(row => {
       const href = composeLink(row)
       const account = accounts.find(a => a.id === row.accountId)
@@ -61,13 +62,13 @@ export function XDesk() {
         <small>{account?.handle || l('未归属','Unassigned')} · {row.tags?.includes('X-reply') ? l('回复','Reply') : l('帖子','Post')} · {Array.from(postText(row)).length} {l('字符','characters')}{row.scheduledAt ? ' · ' + new Date(row.scheduledAt).toLocaleString() : ''}</small>
         <p>{postText(row)}</p>
         <div className="md-x-actions">
-          <button className="md-btn" onClick={() => openItem(row.id)}>{l('编辑','Edit')}</button>
-          <button className="md-btn" onClick={() => copy(row)}>{l('复制正文','Copy')}</button>
-          {tab === 'inbox' ? <button className="md-btn is-primary" onClick={() => move(row,'ready')}>{l('审核通过','Approve')}</button> : null}
+          <Btn onClick={() => openItem(row.id)}>{l('编辑','Edit')}</Btn>
+          <Btn onClick={() => copy(row)}>{l('复制正文','Copy')}</Btn>
+          {tab === 'inbox' ? <Btn variant="primary" onClick={() => move(row,'ready')}>{l('审核通过','Approve')}</Btn> : null}
           {tab === 'ready' && <>
             {href && <a className="md-btn is-primary" href={href} rel="noreferrer" target="_blank">{href.includes('intent') ? l('去 X 确认发送','Review on X') : l('长文请先复制，再打开 X','Copy before opening X')}</a>}
-            <button className="md-btn" onClick={() => move(row,'published')}>{l('我已发布','Mark published')}</button>
-            <button className="md-link-btn" onClick={() => move(row,'draft')}>{l('退回候选','Back to inbox')}</button>
+            <Btn onClick={() => move(row,'published')}>{l('我已发布','Mark published')}</Btn>
+            <Btn variant="ghost" size="sm" onClick={() => move(row,'draft')}>{l('退回候选','Back to inbox')}</Btn>
           </>}
         </div>
       </article>

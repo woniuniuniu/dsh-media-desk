@@ -2,7 +2,7 @@
 import React from 'react'
 import { importAccount, monidStatus, toast, useDesk } from './desk.js'
 import { t, useLang } from './i18n.js'
-import { Dialog, Icon } from './ui.jsx'
+import { Btn, Dialog, Icon, Pill } from './ui.jsx'
 
 const SETUP_LINE = 'set up https://monid.ai/SKILL.md'
 // 命令里的占位词要跟着语言走，用的时候再翻译
@@ -33,7 +33,7 @@ function CopyLine({ value, label }) {
   return (
     <div className="md-copy-line">
       <code>{value}</code>
-      <button type="button" className="md-pill is-small" aria-label={label} onClick={copy}><Icon name="copy" size={13} />{t('复制')}</button>
+      <Pill aria-label={label} onClick={copy}><Icon name="copy" size={13} />{t('复制')}</Pill>
     </div>
   )
 }
@@ -61,7 +61,7 @@ function SetupGuide({ status, checking, onCheck }) {
       </ol>
       {status?.state === 'nokey' ? <p className="md-setup-note">{t('Monid 已经装好，还差第 3 步的密钥。')}</p> : null}
       {status?.state === 'error' ? <p className="md-setup-note is-error">{status.message}</p> : null}
-      <button type="button" className="md-btn is-primary md-setup-check" onClick={onCheck} disabled={checking}>{checking ? <span className="md-shimmer">{t('正在检查…')}</span> : t('我装好了，检查一下')}</button>
+      <Btn variant="primary" className="md-setup-check" onClick={onCheck} disabled={checking}>{checking ? <span className="md-shimmer">{t('正在检查…')}</span> : t('我装好了，检查一下')}</Btn>
     </div>
   )
 }
@@ -88,7 +88,7 @@ function AccountForm({ status, onClose }) {
       </label>
       {saved.length ? (
         <div className="md-saved-accounts">
-          {saved.map(row => <button type="button" key={row.id} className="md-pill is-small" onClick={() => setText(row.url)}><Icon name="refresh" size={12} />{t(row.platform)} · {row.handle}</button>)}
+          {saved.map(row => <Pill key={row.id} onClick={() => setText(row.url)}><Icon name="refresh" size={12} />{t(row.platform)} · {row.handle}</Pill>)}
         </div>
       ) : null}
       <p className="md-setup-foot">
@@ -97,10 +97,10 @@ function AccountForm({ status, onClose }) {
       <div className="md-form-foot">
         <span className="md-monid-balance">{status.balance ? t('Monid 余额 ${value}', { value: status.balance.value.toFixed(2) }) : t('Monid 已连接')}</span>
         <span style={{ flex: 1 }} />
-        <button type="button" className="md-btn" onClick={onClose}>{t('取消')}</button>
-        <button type="submit" className="md-btn is-primary" disabled={busy}>
+        <Btn onClick={onClose}>{t('取消')}</Btn>
+        <Btn variant="primary" type="submit" disabled={busy}>
           {busy ? <span className="md-shimmer">{t('正在导入和提炼…')}</span> : found ? t('导入{platform}（约 {estimate}）', { platform: t(found.platform), estimate: found.estimate }) : t('导入')}
-        </button>
+        </Btn>
       </div>
     </form>
   )

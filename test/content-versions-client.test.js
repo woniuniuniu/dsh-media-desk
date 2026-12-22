@@ -2,14 +2,23 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import { build } from 'esbuild'
+import { primitivesStubPlugin } from './support/resolve-primitives.mjs'
 async function client(fetch, hooks = {}) {
-  const result = await build({ stdin: { contents: "export * from './client/versions.jsx'; export * from './client/desk.js'; export { ArticleTile, Studio } from './client/studio.jsx'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react'] })
+  const result = await build({ stdin: { contents: "export * from './client/versions.jsx'; export * from './client/desk.js'; export { ArticleTile, Studio } from './client/studio.jsx'", resolveDir: process.cwd() }, bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react'], plugins: [primitivesStubPlugin] })
   const module = { exports: {} }, react = { createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }), Fragment: 'fragment', useState: value => [value, () => {}], useRef: () => ({ current: null }), useEffect: () => {}, useLayoutEffect: () => {}, useSyncExternalStore: (subscribe, read) => read(), useMemo: fn => fn(), useCallback: fn => fn, ...hooks }
   vm.runInNewContext(result.outputFiles[0].text, { module, exports: module.exports, require: () => react, fetch, URLSearchParams, setTimeout: () => 0, clearTimeout() {} })
   const api = module.exports, state = { accounts: [{ id: 'a' }, { id: 'b' }], items: [{ id: 'work', accountId: 'a', title: '当前', production: { status: 'done', article: 'current' }, contentVersions: [{ id: 'v1', number: 1, name: '初稿', createdAt: '2026-11-12T00:00:00Z', content: { title: '原灵感', body: '历史正文', drafts: { article: { text: '手写草稿' } }, production: { title: '原成稿', article: '历史成稿' } } }] }], metrics: [], skills: [], chat: [], styles: [] }
   api.setDesk({ state }); api.selectAccount('a'); api.openItem('work'); return { api, state }
 }
-const elements = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...tree.children.flat(Infinity).flatMap(elements)]
+const EXPAND = new Set(['Btn', 'Segmented', 'Select', 'Dialog', 'Button', 'Checkbox', 'Switch', 'SegmentedControl', 'SegmentedTabs', 'Input', 'Modal', 'Menu', 'MenuItemButton', 'MenuGroup', 'MenuSurface', 'Pill', 'Tag', 'Tooltip', 'Toast', 'StateDot'])
+const elements = tree => {
+  if (!tree || typeof tree !== 'object') return []
+  if (typeof tree.type === 'function' && EXPAND.has(tree.type.name)) {
+    const props = { ...tree.props, children: tree.children.length <= 1 ? tree.children[0] : tree.children }
+    return elements(tree.type(props))
+  }
+  return [tree, ...tree.children.flat(Infinity).flatMap(elements)]
+}
 const textOf = tree => !tree || typeof tree !== 'object' ? String(tree ?? '') : tree.children.flat(Infinity).map(textOf).join(' ')
 
 test('rendered history provides naming, Vn/time, read-only creative preview and explanatory restore action', async () => {

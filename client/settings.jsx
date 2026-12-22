@@ -3,7 +3,7 @@ import React from 'react'
 import { saveSettings, setDesk, testImage, useDesk } from './desk.js'
 import { t, lang, useLang } from './i18n.js'
 import { updateUrl, useVersionInfo } from './version.js'
-import { Dialog, Icon } from './ui.jsx'
+import { Btn, Dialog, Icon, Input, Pill, Segmented, Select } from './ui.jsx'
 
 // 常见服务的 OpenAI 兼容地址，模型名以各家文档为准。label 是中文原文，显示时再翻译
 const PRESETS = [
@@ -51,29 +51,35 @@ export function SettingsDialog() {
   })
   const activePreset = PRESETS.find(p => p.baseUrl && p.baseUrl === form.baseUrl && (p.protocol ?? 'openai') === form.protocol)?.id ?? (form.baseUrl ? 'custom' : null)
   return (
-    <Dialog title={t('设置')} onClose={close} width={520}>
-      <form className="md-form" onSubmit={async (event) => {
+    <Dialog title={t('设置')} onClose={close} width={660} footer={
+      <>
+        <Btn disabled={testing} onClick={async () => {
+          setTesting(true)
+          setSample(null)
+          setSample(await testImage(payload()))
+          setTesting(false)
+        }}>{testing ? <span className="md-shimmer">{t('正在试画…')}</span> : t('试画一张')}</Btn>
+        <span style={{ flex: 1 }} />
+        <Btn onClick={close}>{t('取消')}</Btn>
+        <Btn variant="primary" type="submit" form="md-settings-form">{t('保存')}</Btn>
+      </>
+    }>
+      <form id="md-settings-form" className="md-form" onSubmit={async (event) => {
         event.preventDefault()
         if (await saveSettings({ ...payload(), automation: form.automation })) close()
       }}>
         <div className="md-field">
           <span>{t('语言')}</span>
-          <div className="md-presets" role="radiogroup" aria-label={t('语言')}>
-            {LANGUAGES.map(option => (
-              <button type="button" key={option.value} role="radio" aria-checked={form.language === option.value} className={form.language === option.value ? 'is-on' : ''} onClick={() => set('language', option.value)}>{option.label()}</button>
-            ))}
-          </div>
+          <Segmented label={t('语言')} value={form.language} onChange={value => set('language', value)} options={LANGUAGES.map(option => ({ value: option.value, label: option.label() }))} />
         </div>
         <label className="md-field">
           <span>{t('成稿保存到')}</span>
-          <input value={form.exportDir} onChange={e => set('exportDir', e.target.value)} placeholder={settings.defaultExportDir} />
+          <Input value={form.exportDir} onChange={e => set('exportDir', e.target.value)} placeholder={settings.defaultExportDir} />
         </label>
 
         <div className="md-field">
           <span>{t('生图来源')}</span>
-          <div className="md-presets" role="radiogroup" aria-label={t('生图来源')}>
-            {[['http', '图片 API'], ['tool', 'DSH 生成工具']].map(([value, label]) => <button type="button" key={value} role="radio" aria-checked={form.source === value} className={form.source === value ? 'is-on' : ''} onClick={() => set('source', value)}>{t(label)}</button>)}
-          </div>
+          <Segmented label={t('生图来源')} value={form.source} onChange={value => set('source', value)} options={[['http', '图片 API'], ['tool', 'DSH 生成工具']].map(([value, label]) => ({ value, label: t(label) }))} />
           {form.source === 'tool' ? <>
             <small>{t(settings.imageToolAvailable ? '已检测到生图工具；账号登录和额度以试画结果为准。' : '未找到订阅生图工具，或默认执行器不支持直接调用；请检查插件和执行器后刷新工作台。')}</small>
             <small>{t('复用插件接入 DSH 的订阅生图能力。例如，插件已让你通过 ChatGPT（GPT）订阅在 DSH 中生成图片，工作台就可复用，无需另填图片 API Key。其他国内外服务的订阅也需由插件接入生图功能，并在工作台适配范围内；仅登录订阅或接入聊天模型并不代表支持生图。')}</small>
@@ -86,7 +92,7 @@ export function SettingsDialog() {
           <span>{t('生图模型')}</span>
           <div className="md-presets">
             {PRESETS.map(preset => (
-              <button type="button" key={preset.id} className={activePreset === preset.id ? 'is-on' : ''} onClick={() => setForm(f => ({ ...f, protocol: preset.protocol ?? f.protocol, apiKey: preset.baseUrl === f.baseUrl ? f.apiKey : '', baseUrl: preset.baseUrl, model: preset.model, size: preset.size, quality: preset.quality, extra: preset.extra }))}>{t(preset.label)}</button>
+              <Pill key={preset.id} active={activePreset === preset.id} onClick={() => setForm(f => ({ ...f, protocol: preset.protocol ?? f.protocol, apiKey: preset.baseUrl === f.baseUrl ? f.apiKey : '', baseUrl: preset.baseUrl, model: preset.model, size: preset.size, quality: preset.quality, extra: preset.extra }))}>{t(preset.label)}</Pill>
             ))}
           </div>
           <small>{t('支持 OpenAI 兼容图片接口（/images/generations）、Gemini 原生接口和阿里云百炼。')}</small>
@@ -94,95 +100,72 @@ export function SettingsDialog() {
         <label className="md-field">
           <span>{t('接口地址')}</span>
           {form.protocol === 'openai' ? <small>{t('自定义服务填到 /v1 或粘贴完整生图地址，支持直接出图和返回任务编号。')}</small> : null}
-          <input type="url" value={form.baseUrl} onChange={e => set('baseUrl', e.target.value)} placeholder="https://…/v1" />
+          <Input type="url" value={form.baseUrl} onChange={e => set('baseUrl', e.target.value)} placeholder="https://…/v1" />
         </label>
         <label className="md-field">
           <span>{t('模型')}</span>
-          <input value={form.model} onChange={e => set('model', e.target.value)} placeholder={t('模型名称')} />
+          <Input value={form.model} onChange={e => set('model', e.target.value)} placeholder={t('模型名称')} />
         </label>
         <label className="md-field">
           <span>{t('密钥')}{settings.image.hasKey ? t('（已保存，末四位 {hint}）', { hint: settings.image.keyHint }) : ''}</span>
-          <input type="password" autoComplete="off" value={form.apiKey} onChange={e => set('apiKey', e.target.value)} placeholder={settings.image.hasKey ? t('留空表示不修改') : 'sk-…'} />
+          <Input type="password" autoComplete="off" value={form.apiKey} onChange={e => set('apiKey', e.target.value)} placeholder={settings.image.hasKey ? t('留空表示不修改') : 'sk-…'} />
           {settings.image.hasKey && form.baseUrl !== settings.image.baseUrl ? <small>{t('更换服务域名后请重新填写密钥。')}</small> : null}
           <small>{t('只保存在这台电脑上，不会写进内容数据，也不会被打包或发给模型。')}</small>
         </label>
         </> : null}
         <div className="md-field">
           <span>{t('成稿时默认')}</span>
-          <div className="md-presets" role="radiogroup" aria-label={t('成稿时默认')}>
-            {[[true, '同时生成图片'], [false, '只出文字']].map(([value, label]) => (
-              <button type="button" key={String(value)} role="radio" aria-checked={form.generateImages === value} className={form.generateImages === value ? 'is-on' : ''} onClick={() => set('generateImages', value)}>{t(label)}</button>
-            ))}
-          </div>
+          <Segmented label={t('成稿时默认')} value={form.generateImages} onChange={value => set('generateImages', value)} options={[[true, '同时生成图片'], [false, '只出文字']].map(([value, label]) => ({ value, label: t(label) }))} />
           <small>{t('每次成稿前还可以单独改。')}</small>
         </div>
         <div className="md-field-row">
-          <label className="md-field"><span>{t('配图数量')}</span><input type="number" min="0" max="4" value={form.imageCount} onChange={e => set('imageCount', e.target.value)} /></label>
-          <label className="md-field"><span>{t('分镜格数')}</span><input type="number" min="0" max="12" value={form.shotCount} onChange={e => set('shotCount', e.target.value)} /></label>
+          <label className="md-field"><span>{t('配图数量')}</span><Input type="number" min="0" max="4" value={form.imageCount} onChange={e => set('imageCount', e.target.value)} /></label>
+          <label className="md-field"><span>{t('分镜格数')}</span><Input type="number" min="0" max="12" value={form.shotCount} onChange={e => set('shotCount', e.target.value)} /></label>
         </div>
-        <button type="button" className="md-advanced" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}><Icon name={advanced ? 'chevD' : 'chevR'} size={12} />{t('高级')}</button>
+        <Btn variant="ghost" size="sm" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)} icon={<Icon name={advanced ? 'chevD' : 'chevR'} size={12} />}>{t('高级')}</Btn>
         {advanced ? (
           <>
             {form.source === 'http' ? <>
               <label className="md-field">
                 <span>{t('接口协议')}</span>
-                <select value={form.protocol} onChange={e => set('protocol', e.target.value)}>
-                  <option value="openai">{t('OpenAI 兼容')}</option>
-                  <option value="bailian">{t('阿里云百炼')}</option>
-                  <option value="wan">{t('百炼万相（异步）')}</option>
-                </select>
+                <Select value={form.protocol} onChange={next => set('protocol', next)} label={t('接口协议')} options={[{ value: 'openai', label: t('OpenAI 兼容') }, { value: 'bailian', label: t('阿里云百炼') }, { value: 'wan', label: t('百炼万相（异步）') }]} />
               </label>
               {form.protocol !== 'openai' ? (
                 <label className="md-field">
                   <span>{t('尺寸')}</span>
-                  <input value={form.size} onChange={e => set('size', e.target.value)} placeholder={form.protocol === 'wan' ? '1280x1280' : '2688x1536'} />
+                  <Input value={form.size} onChange={e => set('size', e.target.value)} placeholder={form.protocol === 'wan' ? '1280x1280' : '2688x1536'} />
                   <small>{t('会转成百炼的 宽*高 格式；留空由模型自动选择。')}</small>
                 </label>
               ) : (
                 <div className="md-field-row">
-                  <label className="md-field"><span>{t('尺寸')}</span><input value={form.size} onChange={e => set('size', e.target.value)} placeholder="1536x1024" /></label>
-                  <label className="md-field"><span>{t('质量')}</span><input value={form.quality} onChange={e => set('quality', e.target.value)} placeholder="low / medium / high" /></label>
+                  <label className="md-field"><span>{t('尺寸')}</span><Input value={form.size} onChange={e => set('size', e.target.value)} placeholder="1536x1024" /></label>
+                  <label className="md-field"><span>{t('质量')}</span><Input value={form.quality} onChange={e => set('quality', e.target.value)} placeholder="low / medium / high" /></label>
                 </div>
               )}
               <div className="md-field-row">
-                <label className="md-field"><span>{t('单张超时（秒）')}</span><input type="number" required min="30" max="3600" value={form.timeoutSeconds} onChange={e => set('timeoutSeconds', e.target.value)} /></label>
-                <label className="md-field"><span>{t('每篇同时画几张')}</span><input type="number" required min="1" max="6" value={form.concurrency} onChange={e => set('concurrency', e.target.value)} /></label>
+                <label className="md-field"><span>{t('单张超时（秒）')}</span><Input type="number" required min="30" max="3600" value={form.timeoutSeconds} onChange={e => set('timeoutSeconds', e.target.value)} /></label>
+                <label className="md-field"><span>{t('每篇同时画几张')}</span><Input type="number" required min="1" max="6" value={form.concurrency} onChange={e => set('concurrency', e.target.value)} /></label>
               </div>
               <label className="md-field">
                 <span>{t('附加参数（JSON）')}</span>
-                <input value={form.extra} onChange={e => set('extra', e.target.value)} placeholder={form.protocol === 'wan' ? '{"negative_prompt":"人物","prompt_extend":false}' : form.protocol === 'bailian' ? '{"prompt_extend":false,"watermark":false}' : '{"output_format":"jpeg"}'} />
+                <Input value={form.extra} onChange={e => set('extra', e.target.value)} placeholder={form.protocol === 'wan' ? '{"negative_prompt":"人物","prompt_extend":false}' : form.protocol === 'bailian' ? '{"prompt_extend":false,"watermark":false}' : '{"output_format":"jpeg"}'} />
                 {form.protocol === 'bailian' ? <small>{t('附加参数会并入百炼请求的 parameters。')}</small> : form.protocol === 'wan' ? <small>{t('附加参数会并入 parameters；negative_prompt 会放进 input。')}</small> : null}
               </label>
             </> : <div className="md-field-row">
-              <label className="md-field"><span>{t('尺寸')}</span><select value={form.toolSize} onChange={e => set('toolSize', e.target.value)}><option value="">{t('工具默认')}</option>{['1024x1024', '1024x1536', '1536x1024', 'auto'].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-              <label className="md-field"><span>{t('质量')}</span><select value={form.toolQuality} onChange={e => set('toolQuality', e.target.value)}><option value="">{t('工具默认')}</option>{['low', 'medium', 'high', 'auto'].map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+              <label className="md-field"><span>{t('尺寸')}</span><Select value={form.toolSize} onChange={next => set('toolSize', next)} label={t('尺寸')} options={[{ value: '', label: t('工具默认') }, ...['1024x1024', '1024x1536', '1536x1024', 'auto'].map(value => ({ value, label: value }))]} /></label>
+              <label className="md-field"><span>{t('质量')}</span><Select value={form.toolQuality} onChange={next => set('toolQuality', next)} label={t('质量')} options={[{ value: '', label: t('工具默认') }, ...['low', 'medium', 'high', 'auto'].map(value => ({ value, label: value }))]} /></label>
             </div>}
           </>
         ) : null}
         {sample ? <img className="md-test-sample" src={sample} alt={t('测试图')} /> : null}
         {settings.automationAvailable && <label className="md-field">
           <span>{lang() === 'en' ? 'Local tools · CLI / MCP' : '本机外部工具 · CLI / MCP'}</span>
-          <select value={form.automation} onChange={e => set('automation', e.target.value)}>
-            <option value="off">{lang() === 'en' ? 'Off' : '关闭'}</option>
-            <option value="read">{lang() === 'en' ? 'Read only' : '只读'}</option>
-            <option value="write">{lang() === 'en' ? 'Read and write' : '允许读写'}</option>
-          </select>
+          <Select value={form.automation} onChange={next => set('automation', next)} label={t('本机外部工具')} options={[{ value: 'off', label: lang() === 'en' ? 'Off' : '关闭' }, { value: 'read', label: lang() === 'en' ? 'Read only' : '只读' }, { value: 'write', label: lang() === 'en' ? 'Read and write' : '允许读写' }]} />
           <small>{lang() === 'en' ? 'Restart Harness after saving. Local tools can read all profiles. Write access also allows edits and paid model calls.' : '保存后完全退出并重启 Harness 生效。本机工具可读取所有账号的内容，允许读写还可改稿、排期和调用付费模型。'}</small>
         </label>}
         <div className="md-version">
           <span>{t('版本')} {version?.current ? `v${version.current}` : '—'}</span>
-          {version?.updateAvailable ? <a href={updateUrl(version)} target="_blank" rel="noreferrer">{t('有新版本 ↑ v{version}', { version: version.latest })}</a> : null}
-        </div>
-        <div className="md-form-foot">
-          <button type="button" className="md-btn" disabled={testing} onClick={async () => {
-            setTesting(true)
-            setSample(null)
-            setSample(await testImage(payload()))
-            setTesting(false)
-          }}>{testing ? <span className="md-shimmer">{t('正在试画…')}</span> : t('试画一张')}</button>
-          <span style={{ flex: 1 }} />
-          <button type="button" className="md-btn" onClick={close}>{t('取消')}</button>
-          <button type="submit" className="md-btn is-primary">{t('保存')}</button>
+          {version?.updateAvailable ? <a href={updateUrl(version)} target="_blank" rel="noreferrer"><Icon name="chevU" size={12} />{t('有新版本 v{version}', { version: version.latest })}</a> : null}
         </div>
       </form>
     </Dialog>

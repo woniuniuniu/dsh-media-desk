@@ -55,6 +55,7 @@ export const PAGES = {
   网页: 'Web',
   金句: 'Quote',
   笔记: 'Note',
+  筛选类型: 'Filter by type',
   公众号: 'WeChat',
   小红书: 'RedNote',
   抖音: 'Douyin',
@@ -250,6 +251,7 @@ export const PAGES = {
 
   // 风格（style.jsx）
   添加我的风格: 'Add my style',
+  添加方式: 'How to add',
   贴内容: 'Paste posts',
   贴链接: 'Paste links',
   内容: 'Content',

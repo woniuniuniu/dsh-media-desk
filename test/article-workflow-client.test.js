@@ -20,7 +20,16 @@ const uiBundles = await Promise.all(['article-workflow.jsx', 'studio.jsx'].map(f
     builder.onResolve({ filter: /^\.\/chat\.jsx$/ }, () => ({ path: 'chat', namespace: 'article-host' }))
     builder.onResolve({ filter: /^\.\/ui\.jsx$/ }, () => ({ path: 'ui', namespace: 'article-host' }))
     builder.onLoad({ filter: /.*/, namespace: 'article-host' }, ({ path }) => ({ contents: path === 'react' ? 'export default globalThis.fixture.React'
-      : path === 'ui' ? 'export function Dialog(){}; export function Icon(){}; export function IconButton(){}'
+      : path === 'ui' ? `import React from "react";
+export function Icon(){ return null }
+export function IconButton(){ return null }
+export function Dialog(){ return null }
+export function Select(){ return null }
+export function Checkbox(){ return null }
+export function Input(){ return null }
+export function Btn(p){ return React.createElement("button", { type: p.type || "button", disabled: p.disabled, onClick: p.onClick, className: p.className, title: p.title, "aria-label": p["aria-label"] }, p.icon, p.children) }
+export function Pill(p){ return React.createElement("button", { type: "button", disabled: p.disabled, onClick: p.onClick, className: p.className, title: p.title }, p.children) }
+export function Segmented(p){ return React.createElement("div", { role: "tablist" }, (p.options || []).map(function (o) { return React.createElement("button", { key: o.value, type: "button", disabled: p.disabled, "aria-selected": o.value === p.value, onClick: function () { return p.onChange && p.onChange(o.value) } }, o.label) })) }`
         : path === 'chat' ? 'export function ChatPanel(){}'
           : `const f=globalThis.fixture; export function openItem(){};export function selectAccount(){};export function uploadFile(){};export function cancelArticleEditing(){};export function isCurrentArticleEditor(){};export function releaseArticleEditor(){};export function setArticleEditing(){};export function touchArticleEditor(){};export function dismissExportRecovery(){};export function runVersionOperation(){};export const useDesk=s=>s(f.snapshot); export const articleAction=(...args)=>f.articleAction(...args); export const fetchArticleWorkflow=(...args)=>f.fetchStatus(...args); export const loadDesk=()=>f.loadDesk(); export const dispatchOps=(...args)=>f.dispatchOps(...args); export const toast=(...args)=>f.notices.push(args); export const setDesk=p=>f.setDesk(p); export const saveProduced=(...args)=>f.exports.push(args); export const sendChat=(...args)=>f.chatSend(...args); export const watchProduction=(...args)=>{f.watches.push(args);return()=>{}}; export function cancelProduce(){};export function closeItem(){};export function regenAsset(){};export function revealSaved(){};export function runProduce(){}`, loader: 'js' }))
   } }],
@@ -45,7 +54,14 @@ function uiFixture({ item = baseItem(), component = 'ArticleWorkflow', props = {
     useRef(initial) { const index = hook++; return slots[index] ||= { current: initial } },
     useMemo: callback => callback(), useCallback: callback => callback(), useEffect: effect, useLayoutEffect: effect,
     useSyncExternalStore: (_, getter) => getter(),
-    createElement(type, props, ...children) { const node = { type, props: props || {}, children: children.flat(Infinity) }; return typeof type === 'function' && ['Field', 'ImageList', 'VersionHistory'].includes(type.name) ? type(node.props) : node },
+    createElement(type, props, ...children) {
+      const node = { type, props: props || {}, children: children.flat(Infinity) }
+      const name = typeof type === 'function' ? type.name : ''
+      if (['Field', 'ImageList', 'VersionHistory', 'Pill', 'Btn', 'Button', 'Segmented', 'SegmentedControl', 'Checkbox', 'Select', 'Dialog', 'IconButton'].includes(name)) {
+        return type({ ...node.props, children: node.children.length <= 1 ? node.children[0] : node.children })
+      }
+      return node
+    },
   }
   fixture.setDesk = patch => { fixture.snapshot = { ...fixture.snapshot, ...(typeof patch === 'function' ? patch(fixture.snapshot) : patch) }; dirty = true }
   fixture.actionResult = async (id, action, data, revision) => {

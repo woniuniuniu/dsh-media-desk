@@ -16,7 +16,7 @@ import { Studio } from './studio.jsx'
 import css from './styles.css'
 import { lang, subscribeLang, t, useLang } from './i18n.js'
 import { updateUrl, useVersionInfo } from './version.js'
-import { Dialog, FormDialog, Icon, IconButton, Toast } from './ui.jsx'
+import { Btn, Dialog, FormDialog, Icon, IconButton, Pill, Segmented, Toast } from './ui.jsx'
 
 const PANEL_ID = 'media-desk'
 
@@ -65,9 +65,8 @@ function CaptureDialog() {
   const tabs = [['text', t('笔记')], ['quote', t('金句')], ['link', t('链接')], ['file', t('图片/视频')]]
   return (
     <Dialog title={t('记下一个灵感')} onClose={close} width={480}>
-      <div className="md-capture-tabs" role="tablist">
-        {tabs.map(([id, label]) => <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>{label}</button>)}
-      </div>
+      <div className="md-capture">
+      <Segmented label={t('记录方式')} value={tab} onChange={setTab} options={tabs.map(([id, label]) => ({ value: id, label }))} />
       <form className="md-form" onSubmit={save}>
         {tab === 'link' ? (
           <label className="md-field">
@@ -91,11 +90,12 @@ function CaptureDialog() {
         {tab === 'file' ? null : (
           <div className="md-form-foot">
             <span style={{ flex: 1 }} />
-            <button type="button" className="md-btn" onClick={close}>{t('取消')}</button>
-            <button type="submit" className="md-btn is-primary" disabled={busy}>{busy ? t('保存中…') : t('放到灵感墙')}</button>
+            <Btn onClick={close}>{t('取消')}</Btn>
+            <Btn variant="primary" type="submit" disabled={busy}>{busy ? t('保存中…') : t('放到灵感墙')}</Btn>
           </div>
         )}
       </form>
+      </div>
     </Dialog>
   )
 }
@@ -106,7 +106,7 @@ function UpdateBadge() {
   if (!href) return null
   return (
     <a className="md-update" href={href} target="_blank" rel="noreferrer" title={t('新版本 {version} 已发布，点击查看更新说明', { version: info.latest })}>
-      ↑ v{info.latest}
+      <Icon name="chevU" size={14} /> v{info.latest}
     </a>
   )
 }
@@ -115,14 +115,14 @@ function SampleBadge() {
   const hasSample = useDesk(s => s.state.items.some(i => i.sample))
   if (!hasSample) return null
   return (
-    <button type="button" className="md-sample" title={t('现在看到的内容都是示例，可以一键清空')} onClick={() => setDesk({
+    <Pill className="md-sample" title={t('现在看到的内容都是示例，可以一键清空')} onClick={() => setDesk({
       dialog: {
         title: t('清空示例数据'),
         submitLabel: t('清空'),
         fields: [],
         onSubmit: () => dispatchOps([{ op: 'clear_samples' }], { label: t('清空示例数据') }),
       },
-    })}>{t('示例数据 · 清空')}</button>
+    })}>{t('示例数据 · 清空')}</Pill>
   )
 }
 
@@ -178,14 +178,14 @@ function Desk() {
       <div className="md-main">
         <header className="md-topbar" data-window-drag="">
           <div className="md-account-context-row">
-            {workspaceEntered ? <><button type="button" className="md-btn" onClick={leaveAccounts}>{t('账号列表')}</button><span aria-hidden="true">/</span>{account ? <AccountAvatar account={account} size={28} /> : null}<strong className="md-account-context" title={context}>{context}</strong></> : <strong>{t('账号')}</strong>}
+            {workspaceEntered ? <><Btn onClick={leaveAccounts}>{t('账号列表')}</Btn><span aria-hidden="true">/</span>{account ? <AccountAvatar account={account} size={28} /> : null}<strong className="md-account-context" title={context}>{context}</strong></> : <strong>{t('账号')}</strong>}
             <span style={{ flex: 1 }} />
             {ready && workspaceEntered ? <SampleBadge /> : null}
-            {canUndo ? <IconButton icon="undo" label={t('撤销上一步')} onClick={undo} /> : null}
+            {canUndo ? <IconButton icon="undo" label={t('撤销上一步')} btnSize="md" onClick={undo} /> : null}
             {ready && workspaceEntered ? <ModelButton /> : null}
             {ready ? <UpdateBadge /> : null}
-            <IconButton icon="gear" label={t('设置')} onClick={() => setDesk({ settingsOpen: true })} />
-            {workspaceEntered && !showDock ? <button type="button" className="md-open-dock" onClick={() => setDesk({ dockOpen: true })}><Icon name="chat" size={15} />{t('助手')}</button> : null}
+            <IconButton icon="gear" label={t('设置')} btnSize="md" onClick={() => setDesk({ settingsOpen: true })} />
+            {workspaceEntered && !showDock ? <Btn icon={<Icon name="chat" size={15} />} onClick={() => setDesk({ dockOpen: true })}>{t('助手')}</Btn> : null}
           </div>
           {workspaceEntered ? <nav className="md-nav" aria-label={t('工作台导航')}>
             {NAV.map(entry => (
@@ -196,7 +196,7 @@ function Desk() {
         </header>
         <main className="md-content" key={`${view}:${String(accountId)}:${workspaceRevision}`}>
           {error ? (
-            <div className="md-page"><p className="md-muted">{t('工作台加载失败：{error}', { error })}</p><button type="button" className="md-btn" onClick={loadDesk}>{t('重试')}</button></div>
+            <div className="md-page"><p className="md-muted">{t('工作台加载失败：{error}', { error })}</p><Btn onClick={loadDesk}>{t('重试')}</Btn></div>
           ) : ready ? (
             <Boundary resetKey={view} onHome={() => setDesk({ view: 'home', focusId: null })}><Active /></Boundary>
           ) : <div className="md-loading"><span className="md-shimmer">{t('正在铺开灵感…')}</span></div>}
@@ -243,8 +243,8 @@ class Boundary extends React.Component {
         <p className="md-crashed-title">{t('这一页出了点问题')}</p>
         <p className="md-muted">{t('你的内容都还在。可以回到灵感页，或者刷新页面再看。')}</p>
         <div className="md-crashed-actions">
-          <button type="button" className="md-btn is-primary" onClick={() => { this.setState({ error: null }); this.props.onHome?.() }}>{t('回到灵感')}</button>
-          <button type="button" className="md-btn" onClick={() => window.location.reload()}>{t('刷新页面')}</button>
+          <Btn variant="primary" onClick={() => { this.setState({ error: null }); this.props.onHome?.() }}>{t('回到灵感')}</Btn>
+          <Btn onClick={() => window.location.reload()}>{t('刷新页面')}</Btn>
         </div>
       </div>
     )

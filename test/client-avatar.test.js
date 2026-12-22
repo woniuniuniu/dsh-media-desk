@@ -2,11 +2,20 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import { build } from 'esbuild'
+import { primitivesStubPlugin } from './support/resolve-primitives.mjs'
 
-const elements = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...tree.children.flat(Infinity).flatMap(elements)]
+const EXPAND = new Set(['Btn', 'Segmented', 'Select', 'Dialog', 'Button', 'Checkbox', 'Switch', 'SegmentedControl', 'SegmentedTabs', 'Input', 'Modal', 'Menu', 'MenuItemButton', 'MenuGroup', 'MenuSurface', 'Pill', 'Tag', 'Tooltip', 'Toast', 'StateDot'])
+const elements = tree => {
+  if (!tree || typeof tree !== 'object') return []
+  if (typeof tree.type === 'function' && EXPAND.has(tree.type.name)) {
+    const props = { ...tree.props, children: tree.children.length <= 1 ? tree.children[0] : tree.children }
+    return elements(tree.type(props))
+  }
+  return [tree, ...tree.children.flat(Infinity).flatMap(elements)]
+}
 const textOf = tree => !tree || typeof tree !== 'object' ? String(tree ?? '') : tree.children.flat(Infinity).map(textOf).join(' ')
 async function browser(entry, { fetch = async () => { throw Error('Unexpected request') }, globals = {} } = {}) {
-  const result = await build({ stdin: { contents: entry, resolveDir: process.cwd(), sourcefile: 'avatar-test.js' }, bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react'], loader: { '.css': 'text' } })
+  const result = await build({ stdin: { contents: entry, resolveDir: process.cwd(), sourcefile: 'avatar-test.js' }, bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react'], loader: { '.css': 'text' }, plugins: [primitivesStubPlugin] })
   let slots = [], effects = [], refs = []
   const componentStates = new Map()
   let stateIndex = 0, effectIndex = 0, refIndex = 0
@@ -25,7 +34,7 @@ async function browser(entry, { fetch = async () => { throw Error('Unexpected re
 const initial = () => ({ accounts: [{ id: 'a', platform: '快手', handle: 'A profile', avatar: 'media-desk/files/a.png' }], items: [], metrics: [], skills: [], chat: [], styles: [] })
 const formEntry = "export { AccountForm } from './client/accounts.jsx'; export * from './client/desk.js'"
 const button = (tree, label) => elements(tree).find(node => node.type === 'button' && textOf(node) === label)
-const input = (tree, label) => elements(tree).find(node => node.type === 'label' && textOf(node).startsWith(label)).children.flat(Infinity).find(node => node?.type === 'input')
+const input = (tree, label) => elements(elements(tree).find(node => node.type === 'label' && textOf(node).startsWith(label))).find(node => node?.type === 'input')
 const fileInput = tree => elements(tree).find(node => node.type === 'input' && node.props.type === 'file')
 const submit = tree => elements(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} })
 

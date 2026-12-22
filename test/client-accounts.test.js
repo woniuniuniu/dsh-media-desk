@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import vm from 'node:vm'
 import { build } from 'esbuild'
+import { primitivesStubPlugin } from './support/resolve-primitives.mjs'
 
 async function client(entry, fetch = async () => { throw Error('Unexpected request') }, hooks = {}) {
   const source = typeof entry === 'string' ? { entryPoints: [entry] } : { stdin: { contents: entry.contents, resolveDir: process.cwd(), sourcefile: 'client-test.js' } }
-  const result = await build({ ...source, bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react'], loader: { '.css': 'text' } })
+  const result = await build({ ...source, bundle: true, write: false, format: 'cjs', platform: 'browser', external: ['react'], loader: { '.css': 'text' }, plugins: [primitivesStubPlugin] })
   const react = { Component: class {},
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
     Fragment: 'fragment', useState: initial => [initial, () => {}], useRef: () => ({ current: null }),
@@ -16,7 +17,15 @@ async function client(entry, fetch = async () => { throw Error('Unexpected reque
   vm.runInNewContext(result.outputFiles[0].text, { module, exports: module.exports, require: name => { assert.equal(name, 'react'); return react }, fetch, URLSearchParams, setTimeout: () => 0, clearTimeout: () => {} })
   return module.exports
 }
-const elements = tree => !tree || typeof tree !== 'object' ? [] : [tree, ...tree.children.flat(Infinity).flatMap(elements)]
+const EXPAND = new Set(['Btn', 'Segmented', 'Select', 'Dialog', 'Button', 'Checkbox', 'Switch', 'SegmentedControl', 'SegmentedTabs', 'Input', 'Modal', 'Menu', 'MenuItemButton', 'MenuGroup', 'MenuSurface', 'Pill', 'Tag', 'Tooltip', 'Toast', 'StateDot'])
+const elements = tree => {
+  if (!tree || typeof tree !== 'object') return []
+  if (typeof tree.type === 'function' && EXPAND.has(tree.type.name)) {
+    const props = { ...tree.props, children: tree.children.length <= 1 ? tree.children[0] : tree.children }
+    return elements(tree.type(props))
+  }
+  return [tree, ...tree.children.flat(Infinity).flatMap(elements)]
+}
 const textOf = tree => !tree || typeof tree !== 'object' ? String(tree ?? '') : tree.children.flat(Infinity).map(textOf).join(' ')
 
 test('rendered navigation is account list → content → selected profile → account list', async () => {
@@ -58,9 +67,10 @@ test('insights filter stays visible without metrics and ignores a late response 
   const render = () => { slot = 0; effect = 0; return api.InsightsView() }
   const flush = () => { for (const row of effects) if (row.pending) { row.cleanup = row.pending(); delete row.pending } }
   let tree = render(); flush()
-  const filter = elements(tree).find(node => node.type === 'select')
-  assert.ok(elements(filter).some(node => node.type === 'option' && node.props.value === '快手'))
-  filter.props.onChange({ target: { value: '快手' } })
+  const filter = elements(tree).find(node => node.type === 'span' && String(node.props.className || '').includes('md-select'))
+  const kuaishou = elements(filter).find(node => node.type === 'button' && textOf(node).trim() === '快手')
+  assert.ok(kuaishou, 'platform options include 快手')
+  kuaishou.props.onClick()
   tree = render(); flush()
   assert.match(textOf(tree), /快手支持手动录入、CSV 和 API/)
   requests[0].resolve({ ok: true, json: async () => ({ views: 999, daily: [] }) })
@@ -69,7 +79,7 @@ test('insights filter stays visible without metrics and ignores a late response 
   requests[1].resolve({ ok: true, json: async () => ({ views: 0, daily: [], platforms: [], top: [], engagementRate: 0 }) })
   await new Promise(resolve => setImmediate(resolve))
   tree = render()
-  assert.ok(elements(tree).some(node => node.type === 'select'))
+  assert.ok(elements(tree).some(node => node.type === 'span' && String(node.props.className || '').includes('md-select')))
   assert.match(textOf(tree), /录入数据/)
   assert.doesNotMatch(textOf(tree), /导入账号数据/)
 })
@@ -217,8 +227,8 @@ test('studio opened from All reads the item account format and changes only that
   // The per-item selector now lives in the studio toolbar. Account defaults stay untouched.
   const toggle = elements(api.Studio()).find(node => node.type?.name === 'WorkflowSwitch')
   assert.equal(toggle.props.format, 'article')
-  const radios = elements(toggle.type(toggle.props)).filter(node => node.props.role === 'radio')
-  radios.find(node => node.props['aria-checked'] === false).props.onClick()
+  const radios = elements(toggle.type(toggle.props)).filter(node => node.props.role === 'tab')
+  radios.find(node => node.props['aria-selected'] === false).props.onClick()
   await new Promise(resolve => setImmediate(resolve))
   assert.deepEqual(requests[0].body.ops[0], { op: 'set_creation_format', format: 'script', id: 'mine' })
   assert.equal(state.accounts[0].draftFormat, 'article')

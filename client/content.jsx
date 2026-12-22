@@ -2,10 +2,12 @@ import { accountLabel } from './accounts.jsx'
 // 内容管理：看板和表格是同一份数据的两种看法。
 import React from 'react'
 import { dispatchOps, openItem, setDesk, useDesk } from './desk.js'
-import { Empty, Icon, Segmented } from './ui.jsx'
+import { Btn, Checkbox, Empty, Icon, Input, Segmented, Select, Tag } from './ui.jsx'
 import { DeleteContentButton } from './item-actions.jsx'
 import { plural, t, useLang } from './i18n.js'
 import { KIND_LABEL, STATUSES, STATUS_LABEL, displayItem, fmtWhen, posterOf, relativeDay } from './util.js'
+
+const STATUS_TONE = { idea: 'neutral', outline: 'info', draft: 'info', ready: 'warning', published: 'success' }
 
 function useContentItems() {
   const items = useDesk(s => s.state.items)
@@ -116,11 +118,17 @@ function Table({ items }) {
   }, [items, sort])
   return (
     <div className="md-table-wrap">
-      <div className="md-account-filters"><span>{t('已选择 {n} 条',{n:selected.length})}</span><select aria-label={t('分配到账号')} value={target} onChange={e=>setTarget(e.target.value)}><option value="">{t('未归属')}</option>{accounts.filter(a=>!a.archived).map(a=><option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select><label><input type="checkbox" checked={changePlatform} onChange={e=>setChangePlatform(e.target.checked)}/>{t('同时更新平台')}</label><button className="md-btn" disabled={!selected.length} onClick={async()=>{const r=await dispatchOps([{op:'assign_items',ids:selected,accountId:target||null,updatePlatform:changePlatform}],{label:t('分配账号')});if(r&&!r.errors.length)setSelected([])}}>{t('分配账号')}</button><small>{t('每次最多100条，不移动分支')}</small></div>
+      <div className="md-account-filters">
+        <span>{t('已选择 {n} 条',{n:selected.length})}</span>
+        <Select label={t('分配到账号')} value={target} onChange={setTarget} options={[{ value: '', label: t('未归属') }, ...accounts.filter(a=>!a.archived).map(a=>({ value: a.id, label: accountLabel(a) }))]} />
+        <Checkbox label={t('同时更新平台')} checked={changePlatform} onChange={setChangePlatform} />
+        <Btn variant="primary" disabled={!selected.length} onClick={async()=>{const r=await dispatchOps([{op:'assign_items',ids:selected,accountId:target||null,updatePlatform:changePlatform}],{label:t('分配账号')});if(r&&!r.errors.length)setSelected([])}}>{t('分配账号')}</Btn>
+        <small>{t('每次最多100条，不移动分支')}</small>
+      </div>
       <table className="md-table">
         <thead>
           <tr>
-            <th><input type="checkbox" aria-label={t('选择前100条')} checked={items.length>0&&selected.length===Math.min(items.length,100)} onChange={e=>setSelected(e.target.checked?items.slice(0,100).map(i=>i.id):[])}/></th><th>{t('所属账号')}</th>
+            <th><Checkbox className="md-check-bare" label={t('选择前100条')} checked={items.length>0&&selected.length===Math.min(items.length,100)} onChange={next=>setSelected(next?items.slice(0,100).map(i=>i.id):[])} /></th><th>{t('所属账号')}</th>
             {COLUMNS.map(column => (
               <th key={column.key} aria-sort={sort.key === column.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}>
                 <button type="button" onClick={() => setSort(s => ({ key: column.key, dir: s.key === column.key ? -s.dir : 1 }))}>
@@ -138,12 +146,12 @@ function Table({ items }) {
             const accountName = accountLabel(accounts.find(account => account.id === item.accountId))
             return (
               <tr key={item.id} onClick={() => openItem(item.id)} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Enter' && event.target === event.currentTarget) openItem(item.id) }}>
-                <td onClick={e=>e.stopPropagation()}><input type="checkbox" aria-label={`${t('选择内容')} ${item.id}`} checked={selected.includes(item.id)} onChange={()=>toggle(item.id)}/></td><td><span title={accountName} style={{display:'block',maxWidth:240,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{accountName}</span></td>
+                <td onClick={e=>e.stopPropagation()}><Checkbox className="md-check-bare" label={`${t('选择内容')} ${item.id}`} checked={selected.includes(item.id)} onChange={()=>toggle(item.id)} /></td><td><span title={accountName} style={{display:'block',maxWidth:240,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{accountName}</span></td>
                 <td className="md-table-title">
                   <span className="md-thumb">{poster ? <img src={poster} alt="" loading="lazy" /> : <span>{item.title.slice(0, 1)}</span>}</span>
                   <span><strong>{item.title}</strong><small>{item.parentId ? `${t('分支')} · ` : ''}{t(KIND_LABEL[item.kind])}{item.source ? ` · ${item.source}` : ''}</small></span>
                 </td>
-                <td><span className={`md-status status-${item.status}`}>{t(STATUS_LABEL[item.status])}</span></td>
+                <td><Tag tone={STATUS_TONE[item.status] ?? 'neutral'}>{t(STATUS_LABEL[item.status])}</Tag></td>
                 <td>{item.platform ? t(item.platform) : '—'}</td>
                 <td className="md-nowrap">{item.scheduledAt ? fmtWhen(item.scheduledAt) : '—'}</td>
                 <td className="md-nowrap">{relativeDay(item.createdAt)}</td>
@@ -177,10 +185,7 @@ export function ContentView() {
           ].join(' · ')}</p>
         </div>
         <span style={{ flex: 1 }} />
-        <label className="md-search">
-          <Icon name="search" size={15} />
-          <input value={query} onChange={e => setDesk({ query: e.target.value })} placeholder={t('搜索标题、标签、平台')} aria-label={t('搜索内容')} />
-        </label>
+        <Input className="md-search" icon={<Icon name="search" size={16} />} value={query} onChange={e => setDesk({ query: e.target.value })} placeholder={t('搜索标题、标签、平台')} aria-label={t('搜索内容')} />
         <Segmented label={t('显示方式')} value={mode} onChange={setMode} options={[{ value: 'board', label: t('看板') }, { value: 'table', label: t('表格') }]} />
       </header>
       {items.length === 0 ? <Empty title={query ? t('没有匹配的内容') : t('还没有内容')} hint={query ? t('换个关键词试试。') : t('到灵感页记下第一条。')} /> : mode === 'board' ? <Board items={items} /> : <Table items={items} />}

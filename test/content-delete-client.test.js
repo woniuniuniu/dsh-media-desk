@@ -17,7 +17,7 @@ const bundle = await build({
     builder.onResolve({ filter: /^\.\/ui\.jsx$/ }, () => ({ path: 'ui', namespace: 'delete-host' }))
     builder.onLoad({ filter: /client\/content\.jsx$/ }, ({ path }) => ({ contents: readFileSync(path, 'utf8') + '\nexport {BoardCard,Table}\n', loader: 'jsx' }))
     builder.onLoad({ filter: /.*/, namespace: 'delete-host' }, ({ path }) => ({ contents: path === 'react' ? 'export default globalThis.fixture.React'
-      : path === 'ui' ? 'export function Dialog(){}; export function Icon(){}; export function IconButton(){}; export function Segmented(){};export function Empty(){}'
+      : path === 'ui' ? 'export function Dialog(){}; export function Icon(){}; export function IconButton(){}; export function Segmented(){};export function Empty(){}; export function Btn(){}; export function Pill(){}; export function Select(){}; export function Checkbox(){}; export function Tag(){}; export function Input(){}'
         : path === 'chat' ? 'export function ChatPanel(){}'
           : `const f=globalThis.fixture;export function selectAccount(){};export function uploadFile(){};export function cancelArticleEditing(){};export function isCurrentArticleEditor(){};export function releaseArticleEditor(){};export function setArticleEditing(){};export function touchArticleEditor(){};export function dismissExportRecovery(){};export function runVersionOperation(){};export const useDesk=s=>s(f.snapshot);export const dispatchOps=(...args)=>f.dispatchOps(...args);export const setDesk=p=>f.setDesk(p);export const openItem=(...args)=>f.opened.push(args);export const closeItem=()=>f.closed++;export function toast(){};export function articleAction(){};export const fetchArticleWorkflow=async()=>({busy:false});export async function loadDesk(){};export async function saveProduced(){};export async function sendChat(){};export const watchProduction=()=>()=>{};export function cancelProduce(){};export function regenAsset(){};export function revealSaved(){};export function runProduce(){}` }))
   } }],
@@ -190,5 +190,5 @@ test('删除文案英文、上下文辅助标签和可见按钮文字齐全', ()
   for (const key of ['删除内容', '删除内容：{title}', '内容正在生成，完成后才能删除', '请先保存修改，再删除内容。', '正在删除……', '无标题', '删除', '操作']) { assert.equal(typeof EN[key], 'string', key); assert.doesNotMatch(EN[key], /[一-鿿]/u) }
   const button = fixture().render()
   assert.equal(button.props['aria-label'], '删除内容：正文标题')
-  assert.equal(button.children.find(node => node?.type === 'span').children[0], '删除内容')
+  assert.equal(button.children[0], '删除内容')
 })

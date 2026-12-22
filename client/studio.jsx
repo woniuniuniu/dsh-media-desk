@@ -10,7 +10,7 @@ import { ChatPanel } from './chat.jsx'
 import { downloadCover } from './cover.js'
 import { cancelProduce, cancelArticleEditing, closeItem, dispatchOps, isCurrentArticleEditor, regenAsset, releaseArticleEditor, revealSaved, runProduce, saveProduced, setArticleEditing, setDesk, toast, touchArticleEditor, useDesk, watchProduction } from './desk.js'
 import { plural, t } from './i18n.js'
-import { Icon, IconButton } from './ui.jsx'
+import { Btn, Checkbox, Icon, IconButton, Pill, Segmented, Select } from './ui.jsx'
 import { EMPTY, SPRING_SNAP, SPRING_SOFT, STYLE_CATEGORIES, fmtDate, fmtWhen, platformChoices, reducedMotion, renderMarkdown, styleIcon, textLength, toLocalInput } from './util.js'
 
 const isBusy = asset => ['pending', 'running'].includes(asset?.status)
@@ -95,7 +95,7 @@ function ProgressCard({ production, live, settings }) {
           <span>{step.active && running ? <span className="md-shimmer">{step.label}</span> : step.label}</span>
         </div>
       ))}
-      {running ? <button type="button" className="md-link-btn" onClick={() => cancelProduce(production.id)}>{t('取消')}</button> : null}
+      {running ? <Btn variant="ghost" size="sm" onClick={() => cancelProduce(production.id)}>{t('取消')}</Btn> : null}
     </div>
   )
 }
@@ -112,7 +112,7 @@ function IdeaBody({ item, disabled }) {
       <div className={`md-idea-body-clip ${long && !open ? 'is-clipped' : ''}`} onFocus={() => setOpen(true)}>
         <AutoText className="md-idea-body" label={t('灵感正文')} value={body} disabled={disabled} onCommit={next => dispatchOps([{ op: 'update_item', id: item.id, body: next }], { label: t('修改正文'), silent: true, accountId: item.accountId ?? null })} />
       </div>
-      {long ? <button type="button" className="md-link-btn" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? t('收起') : t('展开全文')}</button> : null}
+      {long ? <Btn variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? t('收起') : t('展开全文')}</Btn> : null}
     </div>
   )
 }
@@ -135,40 +135,36 @@ function IdeaCard({ item, live, settings, manage, article }) {
       <AccountAssignment item={item} />
       <IdeaBody item={item} disabled={running} />
       <details className="md-subideas">
-        <summary>{t('子灵感（每行一条）')}{item.subIdeas ? ' · ' + item.subIdeas.split('\n').filter(s => s.trim()).length : ''}</summary>
+        <summary><Icon name="chevR" size={12} />{t('子灵感（每行一条）')}{item.subIdeas ? ' · ' + item.subIdeas.split('\n').filter(s => s.trim()).length : ''}</summary>
         <AutoText allowEmpty className="md-idea-body" label={t('子灵感（每行一条）')} value={item.subIdeas} disabled={running}
           onCommit={subIdeas => dispatchOps([{ op: 'update_item', id: item.id, subIdeas }], { silent: true })} />
       </details>
       {!running ? <>
         <label className="md-style-pick">
           <span>{t('目标平台')}</span>
-          <select aria-label={t('目标平台')} disabled={Boolean(item.accountId)} value={item.platform ?? ''} onChange={e => dispatchOps([{ op: 'update_item', id: item.id, platform: e.target.value || null }], { silent: true })}>
-            <option value="">{t('不指定平台')}</option>
-            {platformChoices().map(p => <option key={p} value={p}>{t(p)}</option>)}
-          </select>
+          <Select label={t('目标平台')} disabled={Boolean(item.accountId)} value={item.platform ?? ''} onChange={next => dispatchOps([{ op: 'update_item', id: item.id, platform: next || null }], { silent: true })} options={[{ value: '', label: t('不指定平台') }, ...platformChoices().map(p => ({ value: p, label: t(p) }))]} />
         </label>
         <div className="md-material-actions">
-          <button type="button" className="md-btn" onClick={() => manage('pictures')}>{t('自带图片')}{Object.keys(item.originals ?? {}).length ? ' · ' + Object.keys(item.originals).length : ''}</button>
-          <button type="button" className="md-btn" onClick={() => manage('versions')}>{t('新建平台版本')}</button>
+          <Btn onClick={() => manage('pictures')}>{t('自带图片')}{Object.keys(item.originals ?? {}).length ? ' · ' + Object.keys(item.originals).length : ''}</Btn>
+          <Btn onClick={() => manage('versions')}>{t('新建平台版本')}</Btn>
         </div>
       </> : null}
       {!running ? (
         <label className="md-style-pick is-follow">
           <span>{t('风格')}</span>
-          <select aria-label={t('风格')} value={activeId ?? ''} onChange={e => dispatchOps([{ op: 'set_style', id: e.target.value || null, ...(item.accountId?{accountId:item.accountId}:{}) }], { label: t('切换风格'), silent: true, accountId:item.accountId??undefined })}>
-            <option value="">{t('默认')}</option>
-            {styles.some(style => !style.preset) ? <optgroup label={t('我的风格')}>{styles.filter(style => !style.preset).map(style => <option key={style.id} value={style.id}>{styleIcon(style)} {style.name}</option>)}</optgroup> : null}
-            {STYLE_CATEGORIES.map(name => <optgroup key={name} label={t(name)}>{styles.filter(style => style.preset && style.category === name).map(style => <option key={style.id} value={style.id}>{styleIcon(style)} {style.name}</option>)}</optgroup>)}
-          </select>
+          <Select label={t('风格')} value={activeId ?? ''} onChange={next => dispatchOps([{ op: 'set_style', id: next || null, ...(item.accountId?{accountId:item.accountId}:{}) }], { label: t('切换风格'), silent: true, accountId:item.accountId??undefined })} options={[
+            { value: '', label: t('默认') },
+            ...(styles.some(style => !style.preset) ? [{ type: 'label', label: t('我的风格') }, ...styles.filter(style => !style.preset).map(style => ({ value: style.id, label: `${styleIcon(style)} ${style.name}` }))] : []),
+            ...STYLE_CATEGORIES.flatMap(name => [{ type: 'label', label: t(name) }, ...styles.filter(style => style.preset && style.category === name).map(style => ({ value: style.id, label: `${styleIcon(style)} ${style.name}` }))]),
+          ]} />
         </label>
       ) : null}
       {canStart ? (
         <div className="md-go-row">
-          <button type="button" className="md-go" onClick={() => runProduce(item.id, { withImages })}>{t('一键成稿')}</button>
-          <label className="md-go-option">
-            <input type="checkbox" checked={withImages} onChange={e => setDraw(e.target.checked)} />
-            {t('生成图片')}
-          </label>
+          <Btn variant="primary" className="md-go-block" onClick={() => runProduce(item.id, { withImages })}>{t('一键成稿')}</Btn>
+          <span className="md-go-option">
+            <Checkbox checked={withImages} onChange={setDraw} label={t('生成图片')} />
+          </span>
         </div>
       ) : null}
       {running ? <ProgressCard production={{ ...production, id: item.id }} live={live} settings={settings} /> : null}
@@ -247,10 +243,10 @@ function HeroTile({ item, live, onView }) {
         </div>
         {done ? (
           <div className="md-hero-actions">
-            <button type="button" className="md-pill is-primary" onClick={copy}><Icon name="copy" size={14} />{production?.format === 'article' ? t('复制文章') : t('复制脚本')}</button>
-            <button type="button" className="md-pill" onClick={save} disabled={saving}><Icon name="save" size={14} />{saving ? t('保存中…') : t('保存')}</button>
+            <Pill active onClick={copy}><Icon name="copy" size={14} />{production?.format === 'article' ? t('复制文章') : t('复制脚本')}</Pill>
+            <Pill onClick={save} disabled={saving}><Icon name="save" size={14} />{saving ? t('保存中…') : t('保存')}</Pill>
             {production.cover?.original ? <a className="md-pill" href={production.cover.src} download><Icon name="image" size={14} />{t('下载封面')}</a> :
-            <button type="button" className="md-pill" onClick={() => downloadCover({ src: production.cover?.src, text: production.coverText || production.title }, production.title).catch(err => toast(err.message, { error: true }))}><Icon name="image" size={14} />{t('下载封面')}</button>}
+            <Pill onClick={() => downloadCover({ src: production.cover?.src, text: production.coverText || production.title }, production.title).catch(err => toast(err.message, { error: true }))}><Icon name="image" size={14} />{t('下载封面')}</Pill>}
             <label className="md-pill md-date-pill">
               <Icon name="calendar" size={14} />{item.scheduledAt ? fmtWhen(item.scheduledAt) : t('排期')}
               <input type="datetime-local" aria-label={t('排期')} value={toLocalInput(item.scheduledAt)} onClick={(event) => { try { event.currentTarget.showPicker() } catch { /* 不支持时用原生交互 */ } }} onChange={(event) => {
@@ -374,7 +370,7 @@ export function ArticleTile({ item, live, open, onToggle, onView, tileRef }) {
         <span className="md-grow" />
         {article ? (
           <>
-            {editing ? <><button type="button" className="md-btn is-small" onMouseDown={event => event.preventDefault()} onClick={save}><Icon name="check" size={13} />{t('完成')}</button><button type="button" className="md-btn is-small" onMouseDown={event => event.preventDefault()} onClick={cancel}>{t('取消')}</button></> : <IconButton icon="edit" label={t('直接修改')} onClick={() => { setEditor(setArticleEditing(item.id, true)); setEditing(true) }} />}
+            {editing ? <><Btn size="sm" onMouseDown={event => event.preventDefault()} onClick={save}><Icon name="check" size={13} />{t('完成')}</Btn><Btn size="sm" onMouseDown={event => event.preventDefault()} onClick={cancel}>{t('取消')}</Btn></> : <IconButton icon="edit" label={t('直接修改')} onClick={() => { setEditor(setArticleEditing(item.id, true)); setEditing(true) }} />}
             <IconButton icon="copy" label={isArticle ? t('复制文章') : t('复制脚本')} onClick={copy} />
             <IconButton icon={open ? 'close' : 'expand'} label={open ? t('收起') : t('放大阅读')} onClick={onToggle} />
           </>
@@ -486,9 +482,9 @@ function Viewer({ item, target, onChange, onClose }) {
           <div className="md-viewer-text"><b>{current.label}</b>{current.note ? <span>{current.note}</span> : null}</div>
           <IconButton icon="chevL" label={t('上一张')} disabled={!list[index - 1]} onClick={() => list[index - 1] && onChange(list[index - 1].target)} />
           <IconButton icon="chevR" label={t('下一张')} disabled={!list[index + 1]} onClick={() => list[index + 1] && onChange(list[index + 1].target)} />
-          <button type="button" className="md-pill" onClick={() => { askAbout(current.label); onClose() }}><Icon name="chat" size={13} />{t('让助手改')}</button>
-          {imageReady && !current.asset.original ? <button type="button" className="md-pill" disabled={isBusy(current.asset)} onClick={() => regenAsset(item.id, current.target)}><Icon name="refresh" size={13} />{t('重画')}</button> : null}
-          {current.asset.src ? <a className="md-pill" href={current.asset.src} download><Icon name="save" size={13} />{t('下载')}</a> : null}
+          <Pill onClick={() => { askAbout(current.label); onClose() }}><Icon name="chat" size={13} />{t('让助手改')}</Pill>
+          {imageReady && !current.asset.original ? <Pill disabled={isBusy(current.asset)} onClick={() => regenAsset(item.id, current.target)}><Icon name="refresh" size={13} />{t('重画')}</Pill> : null}
+          {current.asset.src ? <a className="md-pill" href={current.asset.src} download><Icon name="download" size={13} />{t('下载')}</a> : null}
           <IconButton icon="close" label={t('关闭')} onClick={onClose} />
         </footer>
       </div>
@@ -558,7 +554,6 @@ function Sheet({ item, live }) {
   })
   return (
     <div className="md-sheet">
-      <VersionHistory key={item.id} item={item} />
       <div className={`md-bento ${open ? 'has-open' : ''}`} ref={bento}>
         <HeroTile item={item} live={live} onView={setViewing} />
         <section {...tile('article')}>
@@ -586,10 +581,9 @@ export function WorkflowSwitch({ item, format, busy = false, dirty = false }) {
     try { await dispatchOps([{ op: 'set_creation_format', id: item.id, format: next }], { label: t('切换创作流程'), silent: true }) }
     finally { lock.current = false; setChanging(false) }
   }
-  return <div className="md-workflow-switch"><div role="radiogroup" aria-label={t('创作流程')}>
-    <button type="button" role="radio" aria-checked={format === 'article'} disabled={busy || changing || dirty} className={format === 'article' ? 'is-on' : ''} onClick={() => select('article')}><Icon name="pen" size={14} />{t('文章流程')}</button>
-    <button type="button" role="radio" aria-checked={format === 'script'} disabled={busy || changing || dirty} className={format === 'script' ? 'is-on' : ''} onClick={() => select('script')}><Icon name="film" size={14} />{t('视频流程')}</button>
-  </div>{dirty ? <span role="status">{t('请先保存修改，再切换流程。')}</span> : null}</div>
+  return <div className="md-workflow-switch">
+    <Segmented label={t('创作流程')} value={format} onChange={select} disabled={busy || changing || dirty} options={[{ value: 'article', label: t('文章流程'), icon: 'pen' }, { value: 'script', label: t('视频流程'), icon: 'film' }]} />
+    {dirty ? <span role="status">{t('请先保存修改，再切换流程。')}</span> : null}</div>
 }
 
 export function Studio() {
@@ -676,10 +670,13 @@ export function Studio() {
           intro={false}
         />
       </div>
-      <button type="button" className="md-chat-toggle" aria-label={t('打开对话')} onClick={() => setDesk(s => ({ studioDock: !s.studioDock }))}><Icon name="chat" size={16} /></button>
+      <IconButton className="md-chat-toggle" icon="chat" size={16} label={t('打开对话')} onClick={() => setDesk(s => ({ studioDock: !s.studioDock }))} />
       <div className="md-studio-main">
         <div className="md-studio-actions">
-          {format === 'article' && !articleDirty && !articleBusy && !articleRemoteBusy ? <VersionHistory key={item.id} item={item} /> : null}<WorkflowSwitch item={item} format={format} busy={deleting || running || Boolean(articleBusy) || articleRemoteBusy} dirty={format === 'article' && articleDirty} /><DeleteContentButton item={item} busy={Boolean(articleBusy) || articleRemoteBusy} dirty={format === 'article' && articleDirty} /></div>
+          <WorkflowSwitch item={item} format={format} busy={deleting || running || Boolean(articleBusy) || articleRemoteBusy} dirty={format === 'article' && articleDirty} />
+          <DeleteContentButton item={item} busy={Boolean(articleBusy) || articleRemoteBusy} dirty={format === 'article' && articleDirty} />
+          <VersionHistory key={item.id} item={item} />
+        </div>
         {format === 'article' ? <ArticleWorkflow key={`article-${item.id}-${studioRevision}`} item={item} onDirty={setArticleDirty} onBusy={setArticleRemoteBusy} controllerRef={articleController} onSelectionChange={setArticleSelection} onAsk={askArticle} /> : <Sheet key={`${item.id}:${studioRevision}`} item={item} live={live} />}
       </div>
       <Materials key={`${item.id}:${studioRevision}`} item={item} settings={settings} mode={panel} close={() => manage(null)} />

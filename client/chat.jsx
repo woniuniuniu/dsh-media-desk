@@ -3,7 +3,7 @@ import React from 'react'
 import { clearChat, fetchMentions, openItem, sendChat, setDesk, undo, useDesk } from './desk.js'
 import { t, useLang } from './i18n.js'
 import { addMention, isComposing, mentionLimit, mentionMessage, mentionOptions, mentionToken, removeMentionToken } from './mentions.js'
-import { Icon, IconButton } from './ui.jsx'
+import { Btn, Icon, IconButton, Pill } from './ui.jsx'
 
 const SUGGESTIONS = [
   '记一下：地铁广告牌那句「慢一点也算到达」可以当开头',
@@ -38,7 +38,7 @@ function Message({ message, canUndoThis }) {
       {message.notice ? <p className="md-msg-note">{message.notice}</p> : null}
       <footer>
         <span>{message.engine === 'local' ? t('本地规则') : ''}</span>
-        {canUndoThis ? <button type="button" onClick={undo}><Icon name="undo" size={12} />{t('撤销')}</button> : null}
+        {canUndoThis ? <Btn variant="ghost" size="sm" icon={<Icon name="undo" size={12} />} onClick={undo}>{t('撤销')}</Btn> : null}
       </footer>
     </div>
   )
@@ -207,7 +207,7 @@ export function ChatPanel({ itemId, head, top = null, suggestions, placeholder, 
       </div>
       {suggestions?.length ? (
         <div className="md-suggest">
-          {suggestions.slice(0, chat.length ? 2 : 4).map(row => <button type="button" key={row} onClick={() => send(row)} disabled={thinking || disabled}>{row}</button>)}
+          {suggestions.slice(0, chat.length ? 2 : 4).map(row => <Pill key={row} onClick={() => send(row)} disabled={thinking || disabled}>{row}</Pill>)}
         </div>
       ) : null}
       <form className="md-composer" onSubmit={(event) => { event.preventDefault(); send() }}>
@@ -271,7 +271,7 @@ export function ChatPanel({ itemId, head, top = null, suggestions, placeholder, 
           onCompositionEnd={event => { composing.current = false; updateInput(event.target) }}
           onKeyDown={onKeyDown}
         />
-        <button type="submit" className="md-send" aria-label={t('发送')} disabled={(!text.trim() && !picked.length) || thinking || disabled}><Icon name="send" size={15} /></button>
+        <Btn type="submit" variant="primary" className="md-send" icon={<Icon name="send" size={15} />} aria-label={t('发送')} disabled={(!text.trim() && !picked.length) || thinking || disabled} />
         <span id={helpId} className="md-mention-status" role="status">{notice || (picked.length ? t('已选择 {n}/{max} 个引用或指令', { n: picked.length, max: maxMentions }) : t('输入 @ 引用资料，输入 / 选择指令或 DSH Skill。'))}</span>
       </form>
     </div>
@@ -303,8 +303,8 @@ export function ChatDock() {
               <i />{!model ? t('本地规则') : modelOk === false ? t('模型调用失败') : model}
             </span>
             <span style={{ flex: 1 }} />
-            {hasChat ? <IconButton icon="refresh" label={t('清空对话')} onClick={clearChat} /> : null}
-            <IconButton icon="close" label={t('收起对话')} onClick={() => setDesk({ dockOpen: false })} />
+            {hasChat ? <IconButton icon="refresh" label={t('清空对话')} btnSize="md" onClick={clearChat} /> : null}
+            <IconButton icon="close" label={t('收起对话')} btnSize="md" onClick={() => setDesk({ dockOpen: false })} />
           </>
         )}
         top={model && modelOk === false && modelError ? <ModelAlert model={model} error={modelError} /> : null}

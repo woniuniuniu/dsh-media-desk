@@ -3,7 +3,7 @@ import React from 'react'
 import { Card, openCapture } from './card.jsx'
 import { captureFiles, captureUrl, dispatchOps, openItem, setDesk, useDesk } from './desk.js'
 import { plural, t } from './i18n.js'
-import { Icon, IconButton, Segmented } from './ui.jsx'
+import { Btn, Icon, IconButton, Segmented } from './ui.jsx'
 import { MiniStamps } from './stamps.jsx'
 import { cardSize, scatterLayout } from './layout.js'
 import { relatedIdeas, relatedLayout } from './related.js'
@@ -105,7 +105,7 @@ function Hero() {
       <form className="md-hero-input" onSubmit={submit}>
         <Icon name="spark" size={16} />
         <input value={text} onChange={e => setText(e.target.value)} placeholder={t('记下一个灵感，或贴一个链接')} aria-label={t('记下灵感')} />
-        <button type="submit" className="md-send" aria-label={t('记下')} disabled={!text.trim()}><Icon name="send" size={15} /></button>
+        <Btn type="submit" variant="primary" className="md-send" icon={<Icon name="send" size={15} />} aria-label={t('记下')} disabled={!text.trim()} />
       </form>
       {related ? (
         <p className="md-hero-related">
@@ -457,13 +457,9 @@ export function HomeView() {
           options={[{ value: 'scatter', icon: 'scatter', title: t('散落') }, { value: 'feed', icon: 'wall', title: t('信息流') }]}
         />
         <span className="md-dockbar-sep" />
-        <div className="md-chips">
-          {KIND_OPTIONS.map(option => (
-            <button type="button" key={option.value} className={kind === option.value ? 'is-on' : ''} onClick={() => setDesk({ kindFilter: option.value })}>{t(option.label)}</button>
-          ))}
-        </div>
+        <Segmented label={t('筛选类型')} value={kind} onChange={value => setDesk({ kindFilter: value })} options={KIND_OPTIONS.map(option => ({ value: option.value, label: t(option.label) }))} />
         <span className="md-dockbar-sep" />
-        <button type="button" className="md-round is-primary" aria-label={t('记下灵感')} title={t('记下灵感')} onClick={() => openCapture('text')}><Icon name="plus" size={18} /></button>
+        <Btn variant="primary" icon={<Icon name="plus" size={18} />} aria-label={t('记下灵感')} title={t('记下灵感')} onClick={() => openCapture('text')} />
       </div>
     </div>
   )

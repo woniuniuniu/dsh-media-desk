@@ -2,7 +2,7 @@
 import React from 'react'
 import { dispatchOps, setDesk, useDesk } from './desk.js'
 import { t } from './i18n.js'
-import { Icon } from './ui.jsx'
+import { Btn, Icon } from './ui.jsx'
 
 const deleting = new Set()
 const running = value => ['pending', 'running'].includes(value?.status)
@@ -26,7 +26,7 @@ export function DeleteContentButton({ item, busy = false, dirty = false, compact
       setDesk(state => ({ deletingItems: { ...state.deletingItems, [item.id]: false } }))
     }
   }
-  return <button type="button" className={`md-delete-content ${compact ? 'is-compact' : ''}`} disabled={dirty || producing || pending} aria-label={t('删除内容：{title}', { title })} title={dirty ? t('请先保存修改，再删除内容。') : producing ? t('内容正在生成，完成后才能删除') : t('删除内容：{title}', { title })} onClick={remove} onKeyDown={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()}>
-    <Icon name="trash" size={14} /><span>{pending ? t('正在删除……') : compact ? t('删除') : t('删除内容')}</span>
-  </button>
+  return <Btn variant="danger" size={compact ? 'sm' : 'md'} disabled={dirty || producing || pending} aria-label={t('删除内容：{title}', { title })} title={dirty ? t('请先保存修改，再删除内容。') : producing ? t('内容正在生成，完成后才能删除') : t('删除内容：{title}', { title })} onClick={remove} onKeyDown={event => event.stopPropagation()} onPointerDown={event => event.stopPropagation()} icon={<Icon name="trash" size={14} />}>
+    {pending ? t('正在删除……') : compact ? t('删除') : t('删除内容')}
+  </Btn>
 }

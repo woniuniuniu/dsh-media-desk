@@ -3,7 +3,7 @@ import React from 'react'
 import { dispatchOps, getDesk, exportSkills, extractStyle, learnSkills, setDesk, useDesk } from './desk.js'
 import { ConnectDialog } from './connect.jsx'
 import { lang, t, useLang } from './i18n.js'
-import { Dialog, Icon, IconButton } from './ui.jsx'
+import { Btn, Dialog, Icon, IconButton, Pill, Segmented } from './ui.jsx'
 import { EMPTY, STYLE_CATEGORIES, hash, styleIcon } from './util.js'
 
 function AddStyleDialog({ initialTab, onClose, onConnect }) {
@@ -21,10 +21,7 @@ function AddStyleDialog({ initialTab, onClose, onConnect }) {
   }
   return (
     <Dialog title={t('添加我的风格')} onClose={onClose} width={520}>
-      <div className="md-capture-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'is-on' : ''} onClick={() => setTab('text')}>{t('贴内容')}</button>
-        <button type="button" role="tab" aria-selected={tab === 'url'} className={tab === 'url' ? 'is-on' : ''} onClick={() => setTab('url')}>{t('贴链接')}</button>
-      </div>
+      <Segmented label={t('添加方式')} value={tab} onChange={setTab} options={[{ value: 'text', label: t('贴内容') }, { value: 'url', label: t('贴链接') }]} />
       <form className="md-form" onSubmit={submit}>
         {tab === 'text' ? (
           <label className="md-field">
@@ -44,8 +41,8 @@ function AddStyleDialog({ initialTab, onClose, onConnect }) {
         </label>
         <div className="md-form-foot">
           <span style={{ flex: 1 }} />
-          <button type="button" className="md-btn" onClick={onClose}>{t('取消')}</button>
-          <button type="submit" className="md-btn is-primary" disabled={busy}>{busy ? <span className="md-shimmer">{t('正在提炼…')}</span> : t('提炼风格')}</button>
+          <Btn onClick={onClose}>{t('取消')}</Btn>
+          <Btn variant="primary" type="submit" disabled={busy}>{busy ? <span className="md-shimmer">{t('正在提炼…')}</span> : t('提炼风格')}</Btn>
         </div>
       </form>
     </Dialog>
@@ -94,7 +91,7 @@ function StyleCard({ style, active }) {
       {style.summary ? <p className="md-style-summary">{style.summary}</p> : null}
       {style.samples?.[0] ? <blockquote>{style.samples[0]}</blockquote> : null}
       <footer>
-        <button type="button" className={`md-pill is-small ${active ? '' : 'is-primary'}`} onClick={() => dispatchOps([{ op: 'set_style', id: active ? null : style.id }], { label: t('切换风格'), silent: true })}>{active ? t('不用了') : t('用这个写')}</button>
+        <Pill active={!active} onClick={() => dispatchOps([{ op: 'set_style', id: active ? null : style.id }], { label: t('切换风格'), silent: true })}>{active ? t('不用了') : t('用这个写')}</Pill>
       </footer>
     </article>
   )
@@ -123,8 +120,8 @@ export function StyleView() {
         <p>{skill.rule}</p>
       </div>
       {skill.status === 'proposed'
-        ? <button type="button" className="md-pill is-small is-primary" onClick={() => dispatchOps([{ op: 'update_skill', id: skill.id, status: 'active' }], { label: t('启用规则「{name}」', { name: skill.name }), silent: true })}>{t('启用')}</button>
-        : <button type="button" className="md-pill is-small" onClick={() => dispatchOps([{ op: 'update_skill', id: skill.id, status: 'proposed' }], { label: t('停用规则「{name}」', { name: skill.name }), silent: true })}>{t('停用')}</button>}
+        ? <Pill active onClick={() => dispatchOps([{ op: 'update_skill', id: skill.id, status: 'active' }], { label: t('启用规则「{name}」', { name: skill.name }), silent: true })}>{t('启用')}</Pill>
+        : <Pill onClick={() => dispatchOps([{ op: 'update_skill', id: skill.id, status: 'proposed' }], { label: t('停用规则「{name}」', { name: skill.name }), silent: true })}>{t('停用')}</Pill>}
       <IconButton icon="trash" label={t('删除规则「{name}」', { name: skill.name })} onClick={() => dispatchOps([{ op: 'delete_skill', id: skill.id }], { label: t('删除规则「{name}」', { name: skill.name }) })} />
     </li>
   )
@@ -137,9 +134,9 @@ export function StyleView() {
               {active ? <>{t('现在按')} <span className="md-inline-emoji" aria-hidden="true">{styleIcon(active)}</span> <b>{active.name}</b> {t('的风格写。')}</> : <>{t('选一种预设直接开写，')}<br />{t('或者抓自己的账号，提炼你的风格。')}</>}
             </h1>
             <div className="md-hero-actions">
-              <button type="button" className="md-pill is-primary" onClick={() => setConnecting(true)}><Icon name="user" size={14} />{t('抓我的账号')}</button>
-              <button type="button" className="md-pill" onClick={() => setAdding('text')}><Icon name="pen" size={14} />{t('贴内容')}</button>
-              <button type="button" className="md-pill" onClick={() => setAdding('url')}><Icon name="link" size={14} />{t('贴链接')}</button>
+              <Pill active onClick={() => setConnecting(true)}><Icon name="user" size={14} />{t('抓我的账号')}</Pill>
+              <Pill onClick={() => setAdding('text')}><Icon name="pen" size={14} />{t('贴内容')}</Pill>
+              <Pill onClick={() => setAdding('url')}><Icon name="link" size={14} />{t('贴链接')}</Pill>
             </div>
           </div>
         </section>
@@ -151,9 +148,7 @@ export function StyleView() {
           </section>
         ) : null}
 
-        <div className="md-style-filter" role="tablist" aria-label={t('博主类型')}>
-          {['全部', ...categories].map(name => <button type="button" key={name} role="tab" aria-selected={category === name} className={category === name ? 'is-on' : ''} onClick={() => setCategory(name)}>{t(name)}</button>)}
-        </div>
+        <Segmented label={t('博主类型')} value={category} onChange={setCategory} options={['全部', ...categories].map(name => ({ value: name, label: t(name) }))} />
 
         {shown.map(name => (
           <section key={name} className="md-style-section" aria-label={t(name)}>
@@ -167,8 +162,8 @@ export function StyleView() {
             <h2>{t('写作规则')}</h2>
             <span className="md-tile-meta">{t('每种风格都会遵守')}</span>
             <span className="md-grow" />
-            <button type="button" className="md-pill is-small" onClick={learnSkills}><Icon name="spark" size={13} />{t('从数据中学习')}</button>
-            <button type="button" className="md-pill is-small" onClick={exportSkills}><Icon name="bolt" size={13} />{t('导出为 Skill')}</button>
+            <Pill onClick={learnSkills}><Icon name="spark" size={13} />{t('从数据中学习')}</Pill>
+            <Pill onClick={exportSkills}><Icon name="bolt" size={13} />{t('导出为 Skill')}</Pill>
           </header>
           <ul>
             {proposed.map(rule)}

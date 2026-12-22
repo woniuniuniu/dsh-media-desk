@@ -7,7 +7,7 @@ import { ConnectDialog } from './connect.jsx'
 import { normalizePlatform } from '../src/platforms.js'
 import { collectionTimestamp, COUNTERS, validCounter } from '../src/metrics.js'
 import { lang, plural, t, useLang } from './i18n.js'
-import { Icon, Segmented } from './ui.jsx'
+import { Icon, Pill, Segmented, Select } from './ui.jsx'
 const clip = (text, n) => (text.length > n ? `${text.slice(0, n).trimEnd()}…` : text)
 import { compact, platformChoices, displayItem, fmtDate, posterOf, dayKey } from './util.js'
 const counterName = key => t(({ views: '播放', likes: '点赞', comments: '评论', shares: '转发', saves: '收藏' })[key] ?? '其他数据项')
@@ -182,7 +182,7 @@ function CoveragePanel({ coverage: c, timeline, rateCoverage }) {
     {timeline?.reasons ? <p>{t('趋势缺口与排除原因')}: {Object.entries(timeline.reasons).map(([reason, n]) => `${reasonName(reason)}: ${n}`).join(' · ') || t('无')}</p> : null}
     {c.excludedReasons?.length ? <p>{c.excludedReasons.map(row => `${reasonName(row.reason)}: ${row.count}`).join(' · ')}</p> : null}
     <details open={c.missingWorksCount > 0}>
-      <summary>{t('数据不完整的已发布作品')} ({c.missingWorksCount})</summary>
+      <summary><Icon name="chevR" size={12} />{t('数据不完整的已发布作品')} ({c.missingWorksCount})</summary>
       <ul>{(c.missingWorks ?? []).slice(0, 30).map(row => <li key={`${row.id}:${row.platform}`}>
         <strong>{row.title}</strong> · {t(row.platform) || t('未知')} — {reasonName(row.reason)}； {t('最新选用记录中缺失或无效的数据项')}: {row.missingFields.map(counterName).join('、')}; {t('沿用的历史数据项')}: {row.retainedFields?.map(counterName).join('、') || t('无')}; {t('来源')}: {sourceName(row.source)}; {t('最近确认的采集时间')}: {row.latestCollectedAt ?? t('未知')}
       </li>)}</ul>
@@ -217,10 +217,7 @@ export function InsightsView() {
   const filters = (
     <div className="md-insights-filter">
       <CreatorSync />
-      <label>{t('平台筛选')} <select aria-label={t('复盘平台筛选')} value={platform} onChange={event => setPlatform(event.target.value)}>
-        <option value="">{t('全部平台')}</option>
-        {platformChoices().map(value => <option key={value} value={value}>{t(value)}</option>)}
-      </select></label>
+      <label>{t('平台筛选')} <Select label={t('复盘平台筛选')} value={platform} onChange={setPlatform} options={[{ value: '', label: t('全部平台') }, ...platformChoices().map(value => ({ value, label: t(value) }))]} /></label>
       {kuaishou ? <p className="md-muted">{t('快手支持手动录入、CSV 和 API 数据复盘；暂不支持 Monid 自动抓取。')}</p> : null}
     </div>
   )
@@ -238,9 +235,9 @@ export function InsightsView() {
   const heroPic = bestItem && posterOf(displayItem(bestItem))
   const actions = (
     <div className="md-hero-actions">
-      {kuaishou ? null : <button type="button" className="md-pill is-primary" onClick={() => setConnecting(true)}><Icon name="user" size={14} />{t('导入账号数据')}</button>}
-      <button type="button" className="md-pill" onClick={() => addMetric(platform ? items.filter(item => item.platform === platform) : items, platform)}><Icon name="plus" size={14} />{t('录入数据')}</button>
-      <button type="button" className="md-pill" onClick={importCsv}><Icon name="upload" size={14} />{t('粘贴 CSV')}</button>
+      {kuaishou ? null : <Pill active onClick={() => setConnecting(true)}><Icon name="user" size={14} />{t('导入账号数据')}</Pill>}
+      <Pill onClick={() => addMetric(platform ? items.filter(item => item.platform === platform) : items, platform)}><Icon name="plus" size={14} />{t('录入数据')}</Pill>
+      <Pill onClick={importCsv}><Icon name="upload" size={14} />{t('粘贴 CSV')}</Pill>
     </div>
   )
   return (
@@ -310,7 +307,7 @@ export function InsightsView() {
                     <span className="md-top-title"><strong>{row.title}</strong>{item?<AccountBadge item={item} />:null}<small>{t(row.platform)} · {t('{likes} 赞 · {saves} 收藏', { likes: known(row.likes), saves: known(row.saves) })}</small><small>{t('来源')}: {sourceName(row.source)} · {t('最近确认的采集时间')}: {row.latestCollectedAt ?? t('未知')}</small>{row.warnings?.length ? <small>{row.warnings.map(reasonName).join(' · ')}</small> : null}</span>
                     <b>{known(row.views)}</b>
                   </button>
-                  <details><summary>{t('查看各项数据的来源')}</summary><ul>{COUNTERS.map(key => <li key={key}>{counterName(key)}: {exact(row[key])} · {t('来源')}: {sourceName(row.provenance?.[key]?.source)} · {t('采集时间')}: {row.provenance?.[key]?.collectedAt ?? t('未知')} · {row.provenance?.[key]?.ordering ? reasonName(row.provenance[key].ordering) : t('未知')}</li>)}</ul></details>
+                  <details><summary><Icon name="chevR" size={12} />{t('查看各项数据的来源')}</summary><ul>{COUNTERS.map(key => <li key={key}>{counterName(key)}: {exact(row[key])} · {t('来源')}: {sourceName(row.provenance?.[key]?.source)} · {t('采集时间')}: {row.provenance?.[key]?.collectedAt ?? t('未知')} · {row.provenance?.[key]?.ordering ? reasonName(row.provenance[key].ordering) : t('未知')}</li>)}</ul></details>
                 </li>
               )
             })}
@@ -321,7 +318,7 @@ export function InsightsView() {
           <header className="md-tile-head">
             <h2>{t('给你的建议')}</h2>
             <span className="md-grow" />
-            <button type="button" className="md-pill is-small" onClick={learnSkills}><Icon name="spark" size={13} />{t('重新分析')}</button>
+            <Pill onClick={learnSkills}><Icon name="spark" size={13} />{t('重新分析')}</Pill>
           </header>
           <div className="md-i-advice-list">
             <p className="md-muted">{t('已有建议的依据是历史记录，可能使用旧统计方法。“重新分析”只新增尚未提出的建议，不会重算或改写已有规则。')}</p>
@@ -329,7 +326,7 @@ export function InsightsView() {
               <div key={skill.id} className="md-i-tip">
                 <strong>{skill.name}</strong>
                 <p>{skill.evidence ?? skill.rule}</p>
-                <button type="button" className="md-pill is-small" onClick={() => dispatchOps([{ op: 'update_skill', id: skill.id, status: 'active' }], { label: t('启用规则「{name}」', { name: skill.name }) })}>{t('写进规则')}</button>
+                <Pill onClick={() => dispatchOps([{ op: 'update_skill', id: skill.id, status: 'active' }], { label: t('启用规则「{name}」', { name: skill.name }) })}>{t('写进规则')}</Pill>
               </div>
             )) : <p className="md-muted">{t('点「重新分析」，从现有数据里找出值得坚持的做法。')}</p>}
           </div>

@@ -171,7 +171,7 @@ const chatBundle = await build({
     builder.onResolve({ filter: /^\.\/ui\.jsx$/ }, () => ({ path: 'ui', namespace: 'chat-host' }))
     builder.onLoad({ filter: /.*/, namespace: 'chat-host' }, ({ path }) => ({ contents: path === 'react'
       ? 'export default globalThis.fixture.React'
-      : path === 'ui' ? 'export function Icon(){}; export function IconButton(){}'
+      : path === 'ui' ? 'export function Icon(){}; export function IconButton(){}; export function Btn(){}; export function Pill(){}'
         : `const f=globalThis.fixture; export const useDesk=s=>s(f.snapshot); export const fetchMentions=(...args)=>f.fetchMentions(...args); export const sendChat=(...args)=>f.sendChat(...args); export function clearChat(){}; export function openItem(){}; export function setDesk(){}; export function undo(){}`, loader: 'js' }))
   } }],
 })

@@ -4,7 +4,7 @@ import { normalizeAccountAvatar } from '../src/avatar.js'
 import { AccountAvatar } from './account-avatar.jsx'
 import { prepareAvatarImage } from './avatar-image.js'
 import { dispatchOps, loadDesk, selectAccount, uploadFile, useDesk } from './desk.js'
-import { Dialog } from './ui.jsx'
+import { Btn, Checkbox, Dialog, Input, Select } from './ui.jsx'
 import { platformChoices } from './util.js'
 import { t } from './i18n.js'
 
@@ -84,7 +84,7 @@ export function AccountForm({ account, onClose, styles }) {
       <span>{t(label)}</span>
       {textarea
         ? <textarea rows={3} disabled={busy} value={values[name] ?? ''} onChange={e => set(name, e.target.value)} />
-        : <input required={name === 'handle'} disabled={busy} type={name === 'url' ? 'url' : 'text'} value={values[name] ?? ''} onChange={e => set(name, e.target.value)} />}
+        : <Input required={name === 'handle'} disabled={busy} type={name === 'url' ? 'url' : 'text'} value={values[name] ?? ''} onChange={e => set(name, e.target.value)} />}
     </label>
   )
   const submit = async event => {
@@ -129,14 +129,19 @@ export function AccountForm({ account, onClose, styles }) {
     }
   }
   return (
-    <Dialog title={t(account ? '编辑账号' : '添加账号')} onClose={close} width={560}>
-      <form className="md-form" onSubmit={submit}>
+    <Dialog title={t(account ? '编辑账号' : '添加账号')} onClose={close} width={560} footer={
+      <>
+        <Btn onClick={close}>{t('取消')}</Btn>
+        <Btn variant="primary" type="submit" form="md-account-form" disabled={busy || processing}>{t('保存账号')}</Btn>
+      </>
+    }>
+      <form id="md-account-form" className="md-form" onSubmit={submit}>
         <div className="md-account-avatar-editor">
           {preview ? <span className="md-account-avatar md-account-avatar-preview"><img src={preview} alt={t('头像预览')} /></span> : <AccountAvatar account={values} size={64} />}
           <div className="md-account-avatar-controls">
             <div className="md-account-avatar-actions">
-              <button type="button" className="md-btn" disabled={busy} onClick={() => fileInput.current?.click()}>{t(preview || values.avatar ? '更换头像' : '上传头像')}</button>
-              {preview || values.avatar ? <button type="button" className="md-text-btn" disabled={busy} onClick={() => changeAvatar(null)}>{t('移除头像')}</button> : null}
+              <Btn disabled={busy} onClick={() => fileInput.current?.click()}>{t(preview || values.avatar ? '更换头像' : '上传头像')}</Btn>
+              {preview || values.avatar ? <Btn variant="ghost" disabled={busy} onClick={() => changeAvatar(null)}>{t('移除头像')}</Btn> : null}
             </div>
             <input ref={fileInput} type="file" hidden accept="image/jpeg,image/png,image/webp" aria-label={t('选择头像图片')} disabled={busy} onChange={chooseAvatar} />
             <small className="md-muted">{t('JPEG、PNG 或 WebP，最大 5 MB；自动居中裁剪为 256 × 256，保存时上传。')}</small>
@@ -145,21 +150,15 @@ export function AccountForm({ account, onClose, styles }) {
         </div>
         <label className="md-field">
           <span>{t('头像链接（可选）')}</span>
-          <input type="text" disabled={busy} maxLength={4000} value={avatarLink} placeholder="https://" onChange={e => changeAvatar(e.target.value)} />
+          <Input type="text" disabled={busy} maxLength={4000} value={avatarLink} placeholder="https://" onChange={e => changeAvatar(e.target.value)} />
         </label>
         <label className="md-field">
           <span>{t('平台')}</span>
-          <select disabled={busy} value={values.platform} onChange={e => set('platform', e.target.value)}>
-            {platformChoices().map(platform => <option key={platform} value={platform}>{t(platform)}</option>)}
-          </select>
+          <Select disabled={busy} value={values.platform} onChange={next => set('platform', next)} label={t('平台')} options={platformChoices().map(platform => ({ value: platform, label: t(platform) }))} />
         </label>
         {field('handle', '账号名称')}
         <label className="md-field"><span>{t('默认体裁')}</span>
-          <select disabled={busy} value={values.draftFormat || ''} onChange={event => set('draftFormat', event.target.value)}>
-            <option value="">{t('跟随工作台')}</option>
-            <option value="article">{t('文章')}</option>
-            <option value="script">{t('脚本')}</option>
-          </select>
+          <Select disabled={busy} value={values.draftFormat || ''} onChange={next => set('draftFormat', next)} label={t('默认体裁')} options={[{ value: '', label: t('跟随工作台') }, { value: 'article', label: t('文章') }, { value: 'script', label: t('脚本') }]} />
         </label>
         {field('group', '分组')}
         {field('url', '主页链接')}
@@ -167,18 +166,11 @@ export function AccountForm({ account, onClose, styles }) {
         {field('audience', '目标受众', true)}
         <label className="md-field">
           <span>{t('默认风格')}</span>
-          <select disabled={busy} value={values.defaultStyleId ?? ''} onChange={e => set('defaultStyleId', e.target.value)}>
-            <option value="">{t('默认')}</option>
-            {styles.map(style => <option key={style.id} value={style.id}>{style.name}</option>)}
-          </select>
+          <Select disabled={busy} value={values.defaultStyleId ?? ''} onChange={next => set('defaultStyleId', next)} label={t('默认风格')} options={[{ value: '', label: t('默认') }, ...styles.map(style => ({ value: style.id, label: style.name }))]} />
         </label>
         {field('note', '备注', true)}
         <p className="md-muted">{t('账号档案用于内容管理，无需平台登录或模型。')}</p>
         {error ? <p className="md-account-form-error" role="alert">{error}</p> : null}
-        <div className="md-form-foot">
-          <button type="button" className="md-btn" onClick={close}>{t('取消')}</button>
-          <button className="md-btn is-primary" disabled={busy || processing}>{t('保存账号')}</button>
-        </div>
       </form>
     </Dialog>
   )
@@ -219,9 +211,9 @@ export function RootAccountsView() {
       <header className="md-page-head">
         <div><h1>{t('账号')}</h1><p className="md-page-sub">{t('按账号管理内容、排期、风格与复盘')}</p></div>
         <span style={{ flex: 1 }} />
-        <button className="md-btn" onClick={loadDesk}>{t('刷新')}</button>
-        <button className="md-btn" onClick={() => { setBulk(true); setErrors([]) }}>{t('批量添加')}</button>
-        <button className="md-btn is-primary" onClick={() => setEditing({})}>{t('添加账号')}</button>
+        <Btn onClick={loadDesk}>{t('刷新')}</Btn>
+        <Btn onClick={() => { setBulk(true); setErrors([]) }}>{t('批量添加')}</Btn>
+        <Btn variant="primary" onClick={() => setEditing({})}>{t('添加账号')}</Btn>
       </header>
       <div className="md-account-scopes">
         {[{ id: undefined, label: '全部账号', count: accountCounts(state, undefined) }, { id: null, label: '未归属', count: counts.get(null) ?? {} }].map(entry => (
@@ -232,14 +224,10 @@ export function RootAccountsView() {
         ))}
       </div>
       <div className="md-account-filters">
-        <input aria-label={t('搜索账号')} placeholder={t('搜索账号')} value={query} onChange={e => setQuery(e.target.value)} />
-        <select aria-label={t('平台筛选')} value={platform} onChange={e => setPlatform(e.target.value)}>
-          <option value="">{t('全部平台')}</option>{platformChoices().map(value => <option key={value} value={value}>{t(value)}</option>)}
-        </select>
-        <select aria-label={t('分组筛选')} value={group} onChange={e => setGroup(e.target.value)}>
-          <option value="">{t('全部分组')}</option>{groups.map(value => <option key={value}>{value}</option>)}
-        </select>
-        <label><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} />{t('显示已归档')}</label>
+        <Input aria-label={t('搜索账号')} placeholder={t('搜索账号')} value={query} onChange={e => setQuery(e.target.value)} />
+        <Select label={t('平台筛选')} value={platform} onChange={setPlatform} options={[{ value: '', label: t('全部平台') }, ...platformChoices().map(value => ({ value, label: t(value) }))]} />
+        <Select label={t('分组筛选')} value={group} onChange={setGroup} options={[{ value: '', label: t('全部分组') }, ...groups.map(value => ({ value, label: value }))]} />
+        <Checkbox label={t('显示已归档')} checked={archived} onChange={setArchived} />
       </div>
       <div className="md-table-wrap">
         <table className="md-table">
@@ -259,20 +247,28 @@ export function RootAccountsView() {
                   <td>{count.items ?? 0}</td><td>{count.published ?? 0}</td><td>{count.scheduled ?? 0}</td>
                   <td>{state.styles.find(style => style.id === account.defaultStyleId)?.name ?? '—'}</td>
                   <td onClick={event => event.stopPropagation()}>
-                    <button className="md-btn" aria-label={`${t('编辑账号')} ${account.id}`} onClick={() => setEditing(account)}>{t('编辑')}</button>{' '}
-                    <button className="md-btn" onClick={() => dispatchOps([{ op: 'update_account', id: account.id, archived: !account.archived }], { accountId: undefined })}>{t(account.archived ? '恢复' : '归档')}</button>
+                    <Btn size="sm" aria-label={`${t('编辑账号')} ${account.id}`} onClick={() => setEditing(account)}>{t('编辑')}</Btn>{' '}
+                    <Btn size="sm" onClick={() => dispatchOps([{ op: 'update_account', id: account.id, archived: !account.archived }], { accountId: undefined })}>{t(account.archived ? '恢复' : '归档')}</Btn>
                   </td>
                 </tr>
               )
             })}
+            {!rows.length ? (
+              <tr className="md-table-empty-row">
+                <td colSpan={8}>
+                  <div className="md-table-empty">{t('没有匹配的账号')}</div>
+                </td>
+              </tr>
+            ) : null}
           </tbody>
         </table>
-        <div className="md-account-filters">
-          <button className="md-btn" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t('上一页')}</button>
-          <span>{page + 1} / {Math.max(1, Math.ceil(rows.length / 50))} · {rows.length}</span>
-          <button className="md-btn" disabled={(page + 1) * 50 >= rows.length} onClick={() => setPage(p => p + 1)}>{t('下一页')}</button>
-        </div>
-        {!rows.length ? <p className="md-muted">{t('没有匹配的账号')}</p> : null}
+        {rows.length ? (
+          <div className="md-table-pager">
+            <Btn size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>{t('上一页')}</Btn>
+            <span className="md-table-pager-info">{page + 1} / {Math.max(1, Math.ceil(rows.length / 50))} · {rows.length}</span>
+            <Btn size="sm" disabled={(page + 1) * 50 >= rows.length} onClick={() => setPage(p => p + 1)}>{t('下一页')}</Btn>
+          </div>
+        ) : null}
       </div>
       {editing ? <AccountForm key={editing.id ?? 'new'} account={editing.id ? editing : null} styles={state.styles} onClose={() => setEditing(null)} /> : null}
       {bulk ? (
@@ -280,7 +276,7 @@ export function RootAccountsView() {
           <div className="md-form">
             <p>{t('CSV：平台,账号名称,分组,主页链接,账号定位,目标受众,备注。每次最多100行。')}</p>
             <label className="md-field"><textarea rows={8} aria-label={t('账号CSV')} value={csv} onChange={e => setCsv(e.target.value)} /></label>
-            <button className="md-btn is-primary" disabled={bulkBusy} onClick={addCsv}>{t('添加有效行')}</button>
+            <Btn variant="primary" disabled={bulkBusy} onClick={addCsv}>{t('添加有效行')}</Btn>
             {errors.map((error, index) => <p key={index}>{error}</p>)}
           </div>
         </Dialog>
@@ -296,16 +292,34 @@ export function AccountProfileView() {
   const [editing, setEditing] = React.useState(false)
   return (
     <div className="md-page">
-      <header className="md-page-head">
+      <header className="md-page-head md-account-profile-head">
         {account ? <AccountAvatar account={account} size={56} /> : null}
         <div><h1>{t('账号档案')}</h1><p className="md-page-sub">{account ? accountLabel(account) : t(id === null ? '未归属' : '全部账号')}</p></div>
         <span style={{ flex: 1 }} />
-        {account ? <button type="button" className="md-btn is-primary" onClick={() => setEditing(true)}>{t('编辑账号')}</button> : null}
+        {account ? <Btn variant="primary" onClick={() => setEditing(true)}>{t('编辑账号')}</Btn> : null}
       </header>
       {account ? (
         <dl className="md-account-profile">
-          {['platform', 'handle', 'group', 'url', 'positioning', 'audience', 'defaultStyleId', 'note'].map((key, index) => (
-            <div key={key}><dt>{t(['平台', '账号名称', '分组', '主页链接', '账号定位', '目标受众', '默认风格', '备注'][index])}</dt><dd>{key === 'platform' ? t(account.platform) : key === 'defaultStyleId' ? state.styles.find(style => style.id === account.defaultStyleId)?.name ?? t('默认') : account[key] || '—'}</dd></div>
+          {[
+            ['platform', '平台'],
+            ['handle', '账号名称'],
+            ['draftFormat', '默认体裁'],
+            ['group', '分组'],
+            ['url', '主页链接'],
+            ['positioning', '账号定位'],
+            ['audience', '目标受众'],
+            ['defaultStyleId', '默认风格'],
+            ['note', '备注'],
+          ].map(([key, label]) => (
+            <div key={key}>
+              <dt>{t(label)}</dt>
+              <dd>{
+                key === 'platform' ? t(account.platform)
+                  : key === 'draftFormat' ? t(account.draftFormat === 'article' ? '文章' : account.draftFormat === 'script' ? '脚本' : '跟随工作台')
+                    : key === 'defaultStyleId' ? state.styles.find(style => style.id === account.defaultStyleId)?.name ?? t('默认')
+                      : account[key] || '—'
+              }</dd>
+            </div>
           ))}
         </dl>
       ) : <p className="md-muted">{t('这是内容汇总范围，没有独立账号档案。请返回账号列表选择一个具体账号。')}</p>}
@@ -321,10 +335,7 @@ export function AccountAssignment({ item }) {
   return (
     <label className="md-style-pick">
       <span>{t('所属账号')}</span>
-      <select aria-label={t('所属账号')} value={item.accountId ?? ''} disabled={busy} onChange={e => dispatchOps([{ op: 'assign_items', ids: [item.id], accountId: e.target.value || null, updatePlatform: true }], { label: t('分配账号') })}>
-        <option value="">{t('未归属')}</option>
-        {accounts.filter(account => !account.archived || account.id === item.accountId).map(account => <option key={account.id} value={account.id}>{accountLabel(account)}</option>)}
-      </select>
+      <Select label={t('所属账号')} value={item.accountId ?? ''} disabled={busy} onChange={next => dispatchOps([{ op: 'assign_items', ids: [item.id], accountId: next || null, updatePlatform: true }], { label: t('分配账号') })} options={[{ value: '', label: t('未归属') }, ...accounts.filter(account => !account.archived || account.id === item.accountId).map(account => ({ value: account.id, label: accountLabel(account) }))]} />
     </label>
   )
 }

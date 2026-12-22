@@ -1,6 +1,7 @@
 import React from 'react'
 import { dismissExportRecovery, runVersionOperation, useDesk } from './desk.js'
 import { t } from './i18n.js'
+import { Btn, Icon } from './ui.jsx'
 
 export function VersionHistory({ item }) {
   const [name, setName] = React.useState('')
@@ -24,13 +25,13 @@ export function VersionHistory({ item }) {
       <p>{t('文件已保留，保存记录尚未确认。请先检查导出文件，不要重复导出。')}</p>
       <p>{recovery.versionNumber ? `V${recovery.versionNumber}` : ''}{recovery.versionName ? ` · ${recovery.versionName}` : ''}</p>
       <pre>{recovery.path}</pre>
-      <button type="button" className="md-btn is-small" onClick={() => dismissExportRecovery(item.id)}>{t('关闭提示')}</button>
+      <Btn size="sm" onClick={() => dismissExportRecovery(item.id)}>{t('关闭提示')}</Btn>
     </aside> : null}
     <details className="md-versions">
-    <summary>{t('内容版本')} <span>{versions.length}</span></summary>
+    <summary><Icon name="chevR" size={12} />{t('内容版本')} <span>{versions.length}</span></summary>
     <div className="md-version-save">
       <input aria-label={t('版本名称（可选）')} placeholder={t('版本名称（可选）')} maxLength={80} value={name} onChange={event => setName(event.target.value)} />
-      <button type="button" className="md-btn is-small" disabled={pending || editing} onClick={() => act({ op: 'save_version', name })}>{t('保存版本')}</button>
+      <Btn size="sm" disabled={pending || editing} onClick={() => act({ op: 'save_version', name })}>{t('保存版本')}</Btn>
     </div>
     {editing ? <p>{t('请先完成或取消文章编辑，再操作版本。')}</p> : null}
     {!versions.length ? <p>{t('保存后可查看并恢复历史内容。')}</p> : <ol className="md-version-list">{[...versions].reverse().map(v => <li key={v.id}><button type="button" aria-pressed={selected === v.id} onClick={() => setSelected(v.id)}>V{v.number}{v.name ? ` · ${v.name}` : ''} <time dateTime={v.createdAt}>{new Date(v.createdAt).toLocaleString()}</time></button></li>)}</ol>}
@@ -40,7 +41,7 @@ export function VersionHistory({ item }) {
       {Object.entries(content.drafts ?? {}).map(([format, draft]) => <div key={format}><h4>{t(format === 'script' ? '脚本草稿' : '文章草稿')}</h4><pre>{draft.text}</pre></div>)}
       {content.production ? <><h4>{t('成稿')}</h4><pre>{content.production.title}{'\n\n'}{content.production.article}</pre><h4>{t('封面大字')}</h4><pre>{content.production.coverText}</pre>{content.production.shots?.length ? <pre>{content.production.shots.map((shot, i) => `${i + 1}. ${shot.visual ?? ''}\n${shot.voice ?? ''}`).join('\n\n')}</pre> : null}</> : null}
       <p>{t('恢复前会先保存当前内容，所有历史版本都会保留。')}</p>
-      <button type="button" className="md-btn is-small" disabled={pending || editing} onClick={() => act({ op: 'restore_version', versionId: version.id })}>{t('恢复这个版本')}</button>
+      <Btn size="sm" disabled={pending || editing} onClick={() => act({ op: 'restore_version', versionId: version.id })}>{t('恢复这个版本')}</Btn>
     </section> : null}
     </details>
   </>

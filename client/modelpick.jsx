@@ -2,15 +2,15 @@
 import React from 'react'
 import { fetchModels, saveAssistant, setDesk, useDesk } from './desk.js'
 import { t } from './i18n.js'
-import { Dialog, Icon } from './ui.jsx'
+import { Btn, Dialog, Icon, Pill } from './ui.jsx'
 
 export function ModelButton() {
   const model = useDesk(s => s.model)
   const override = useDesk(s => s.settings?.assistant?.model)
   return (
-    <button type="button" className="md-open-dock" title={t('助手模型')} onClick={() => setDesk({ modelPickOpen: true })}>
-      <Icon name="spark" size={13} />{model || override || t('助手模型')}
-    </button>
+    <Btn title={t('助手模型')} icon={<Icon name="spark" size={15} />} onClick={() => setDesk({ modelPickOpen: true })}>
+      {model || override || t('助手模型')}
+    </Btn>
   )
 }
 
@@ -37,9 +37,9 @@ export function ModelPicker() {
       <div className="md-form">
         <div className="md-field">
           <div className="md-presets">
-            <button type="button" disabled={busy} className={!override?.model ? 'is-on' : ''} onClick={() => pick('', '')}>
+            <Pill active={!override?.model} disabled={busy} onClick={() => pick('', '')}>
               {t('跟随默认')}{data?.default?.model ? `（${data.default.model}）` : ''}
-            </button>
+            </Pill>
           </div>
           <small>{t('不指定时，助手跟随 DeepSeek Harness 的默认模型。')}</small>
         </div>
@@ -49,7 +49,7 @@ export function ModelPicker() {
             <span>{p.name}</span>
             <div className="md-presets">
               {p.models.map(m => (
-                <button type="button" key={m.id} disabled={busy} className={isCurrent(p.provider, m.id) ? 'is-on' : ''} onClick={() => pick(p.provider, m.id)}>{m.name}</button>
+                <Pill key={m.id} active={isCurrent(p.provider, m.id)} disabled={busy} onClick={() => pick(p.provider, m.id)}>{m.name}</Pill>
               ))}
             </div>
           </div>
