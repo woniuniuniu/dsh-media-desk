@@ -163,6 +163,8 @@ It works with TikTok, Instagram, YouTube and X as well as Chinese platforms (Red
 
 **2.9.0** was tested with Harness 0.3.0-rc.2 on macOS and web. For “Unauthorized” after a Harness upgrade, update Media Desk to 2.9.0 and restart Harness.
 
+> **2.9.1 community compatibility build (submitted by Xusu)**: `engines.dsh` is now `>=0.2.1-rc.5 <0.4.0-0 || ^0.4.0-alpha.1`, and the stale `@deepseek-ai/dsh-client-runtime` client injection edge was removed because that package no longer exists in DSH 0.4. It was statically checked against DSH 0.4.0-alpha.1, built, tested (510 tests passing) and loaded successfully in DSH 0.4.0-alpha.1.
+
 - Select **DeepSeek V4.1 Flash · 1214** through DeepSeek Account or the official API provider. The [December 14 update](https://api-docs.deepseek.com/updates/) uses the existing `deepseek-flash` ID. Existing selections stay in place.
 - Add one sub-idea per line. Pick multiple platforms at once and optionally generate a draft for each. Each draft uses model credits and has its own schedule and export. Publishing is manual.
 - Upload or replace covers, illustrations and storyboard images. Recomposition and new platform versions retain your uploads and skip image generation in those slots.

@@ -43,7 +43,9 @@ test('index.json：已发布版本的 engines 保持一致，开发版单独验�
   for (const version of ['0.2.1-rc.5', '0.2.2-rc.5', '0.3.0-rc.2', '0.3.0']) {
     assert.ok(semver.satisfies(version, manifest.engines.dsh, { includePrerelease: true }))
   }
-  assert.ok(!semver.satisfies('0.4.0-rc.1', manifest.engines.dsh, { includePrerelease: true }))
+  assert.ok(semver.satisfies('0.4.0-alpha.1', manifest.engines.dsh, { includePrerelease: true }))
+  assert.ok(semver.satisfies('0.4.0-rc.1', manifest.engines.dsh, { includePrerelease: true }))
+  assert.ok(!semver.satisfies('0.5.0-alpha.1', manifest.engines.dsh, { includePrerelease: true }))
 })
 
 test('latestMarketVersion：取最新发布，发布时间转成 Unix 秒，engines 用发布时的声明', () => {

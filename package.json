@@ -1,6 +1,6 @@
 {
   "name": "dsh-media-desk",
-  "version": "2.9.0",
+  "version": "2.9.1",
   "description": "DeepSeek Harness 插件。一句话记灵感，一键成稿：口播脚本、标题、视频封面、配图和黑白线稿分镜。",
   "type": "module",
   "main": "src/host.js",
@@ -15,15 +15,12 @@
       "patch": "./cordis.patch.yml"
     },
     "client": {
-      "platform": "web",
-      "inject": [
-        "@deepseek-ai/dsh-client-runtime"
-      ]
+      "platform": "web"
     }
   },
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.1-rc.5 <0.4.0-0"
+    "dsh": ">=0.2.1-rc.5 <0.4.0-0 || ^0.4.0-alpha.1"
   },
   "keywords": [
     "dsh",
