@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img alt="DeepSeek Harness 0.2.x / 0.3.x" src="https://img.shields.io/badge/DeepSeek%20Harness-0.2.x%20%2F%200.3.x-111?style=flat-square">
+  <img alt="DeepSeek Harness 0.4.x" src="https://img.shields.io/badge/DeepSeek%20Harness-0.4.x-111?style=flat-square">
   <img alt="Mac 桌面版与网页版" src="https://img.shields.io/badge/Mac%20%E6%A1%8C%E9%9D%A2%E7%89%88-%E7%BD%91%E9%A1%B5%E7%89%88-111?style=flat-square">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/MIT-%E5%BC%80%E6%BA%90-111?style=flat-square"></a>
   <a href="https://github.com/woniuniuniu/dsh-media-desk/stargazers"><img alt="Star" src="https://img.shields.io/github/stars/woniuniuniu/dsh-media-desk?style=flat-square&color=111&label=Star"></a>
@@ -177,7 +177,7 @@
 
 ## 三步上手
 
-**2.9.0** 已在 DeepSeek Harness 0.3.0-rc.2 的 Mac 桌面版和网页版验证。若升级后提示「未授权」，请确认插件已更新到 2.9.0，并完全退出再重启宿主。
+**2.9.0** 已适配 DeepSeek Harness 0.4.0-rc.1 的 Mac 桌面版和网页版（上游发布版最初验证于 0.3.0-rc.2）。若升级后提示「未授权」，请确认插件已更新，并完全退出再重启宿主。
 
 - 在顶栏的「助手模型」里，通过 DeepSeek 账号或官方 API 选择 **DeepSeek V4.1 Flash · 1214**。按 [12 月 14 日更新说明](https://api-docs.deepseek.com/zh-cn/updates/)，已经选了 `deepseek-flash` 就能用新版，原来的模型选择会保留。
 - 打开灵感，在「子灵感」中每行记一个想法。「新建平台版本」可一次勾选多个平台，各自成稿、排期和导出。勾选「同时生成文字稿」会逐篇使用模型额度。发布仍需手动操作。
@@ -238,13 +238,13 @@ dsh plugin --profile web add "file:$PWD/dsh-media-desk-2.9.0.tgz"
 
 复用插件接入 DSH 的订阅生图能力。例如，插件已让你通过 ChatGPT（GPT）订阅在 DSH 中生成图片，工作台就可复用，无需另填图片 API Key。其他国内外服务的订阅也需由插件接入生图功能，并在工作台适配范围内；仅登录订阅或接入聊天模型并不代表支持生图。当前适配 `dsh-plugin-subscriptions`，使用的服务、账号及回退规则由该插件决定。
 
-在设置中将「生图来源」切换到「DSH 生成工具」，可以复用 `dsh-plugin-subscriptions` 注册的 `image_generate`（含其同名冲突别名）。不需要再填 API Key；原来的 HTTP 配置（含尺寸、质量）会保留，工具的尺寸、质量单独设置，默认来源仍是图片 API。检测只确认兼容工具已注册且默认执行器公布了直接调用入口，不保证账号登录或额度；点「试画一张」会发起真实请求并消耗订阅额度。名称和参数校验不是插件身份认证，请只启用可信的工具插件。
+在设置中将「生图来源」切换到「DSH 生成工具」，可以复用 `dsh-plugin-subscriptions` 注册的 `image_generate`（含其同名冲突别名）。不需要再填 API Key；原来的 HTTP 配置（含尺寸、质量）会保留，工具的尺寸、质量单独设置，默认来源仍是图片 API。检测只确认兼容工具已在当前工具根注册且可直接调用，不保证账号登录或额度；点「试画一张」会发起真实请求并消耗订阅额度。名称和参数校验不是插件身份认证，请只启用可信的工具插件。
 
-需要宿主支持 `tools.executable()`、`tools.selectExecutor().describe()` 和独立服务的 `tools.execute()` 批量调用（已核对 DSH 0.2.2-rc.1 公共接口）。工作台通过宿主执行管线调用工具，不读取订阅凭证、不依赖订阅插件内部模块。输出仅导入 DSH 主目录 `plugins/subscriptions/images/` 内的图片，然后沿用工作台原有保存/展示流程。当前仅识别 `dsh_subscriptions_image_generate` 和 `image_generate`，不扫描任意名称的工具；其他插件即便使用同名工具，也仍需匹配参数、返回结构与输出目录。仅注册在某个 Agent 私有作用域中的工具不可用。
+需要宿主支持 `tools.get()` 读取工具定义和 `tools.execute()` 批量调用（已核对 DSH 0.4.0-rc.1 公共接口）。工作台通过宿主执行管线调用工具，不读取订阅凭证、不依赖订阅插件内部模块。输出仅导入 DSH 主目录 `plugins/subscriptions/images/` 内的图片，然后沿用工作台原有保存/展示流程。当前仅识别 `dsh_subscriptions_image_generate` 和 `image_generate`，不扫描任意名称的工具；其他插件即便使用同名工具，也仍需匹配参数、返回结构与输出目录。仅注册在某个 Agent 私有作用域中的工具不可用。
 
 这是工作台的独立后台操作，不继承当前聊天会话的权限、历史开关或账号偏好；宿主全局工具策略与订阅插件当前开关仍生效。需要人工审批但没有可用会话时，宿主会拒绝调用。工具使用自己的默认提供方、账号选择及回退规则（例如 ChatGPT 未登录时可能使用 Grok），工作台不会在失败后自动换到 HTTP，也不额外重试工具请求。
 
-当前纯 Code Mode / PTC 执行器不接受直接的根生图工具调用，会被检测为不可用；请使用支持直接调用的原生工具执行器或保留 HTTP 生图。未安装工具或旧宿主不支持上述接口时，原有 HTTP 功能不受影响。
+当前纯 Code Mode / PTC 工具根只公布 run_code，生图工具会被检测为不可用；请使用原生工具根或保留 HTTP 生图。未安装工具插件时，原有 HTTP 功能不受影响。
 
 ## 导入自己的账号
 

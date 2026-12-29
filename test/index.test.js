@@ -40,10 +40,11 @@ test('index.json：已发布版本的 engines 保持一致，开发版单独验�
   const published = plugin.versions.find(v => v.version === manifest.version)
   if (published) assert.equal(published.engines.dsh, manifest.engines.dsh)
   else assert.ok(semver.gt(manifest.version, plugin.versions[0].version))
-  for (const version of ['0.2.1-rc.5', '0.2.2-rc.5', '0.3.0-rc.2', '0.3.0']) {
+  // 本地候选版已迁移到 0.4 宿主：接受 0.4.x，不再接受 0.2/0.3。
+  for (const version of ['0.4.0-rc.1', '0.4.0', '0.4.9']) {
     assert.ok(semver.satisfies(version, manifest.engines.dsh, { includePrerelease: true }))
   }
-  assert.ok(!semver.satisfies('0.4.0-rc.1', manifest.engines.dsh, { includePrerelease: true }))
+  assert.ok(!semver.satisfies('0.3.0', manifest.engines.dsh, { includePrerelease: true }))
 })
 
 test('latestMarketVersion：取最新发布，发布时间转成 Unix 秒，engines 用发布时的声明', () => {
