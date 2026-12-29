@@ -648,7 +648,7 @@ async function route(ctx, store, desk, req, res) {
     }
     case 'settings/test': {
       const settings = await desk.settings.read()
-      if (!desk.producer.ready(settings)) return json(res, 400, { error: tr(settings.image.source === 'tool' ? '未找到订阅生图工具，或默认执行器不支持直接调用；请检查插件和执行器后刷新工作台' : '先填好接口地址、模型和密钥') })
+      if (!desk.producer.ready(settings)) return json(res, 400, { error: tr(settings.image.source === 'tool' ? '未找到订阅生图工具，或当前工具根不支持直接调用；请检查插件后刷新工作台' : '先填好接口地址、模型和密钥') })
       await store.read()
       const { buffer, ext } = await desk.producer.generate(settings.image, 'A single paper boat on calm water, black and white pencil line art sketch, plain white paper background, no text.')
       const name = `${newId('t')}${ext}`

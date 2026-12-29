@@ -13,8 +13,7 @@ const PNG = Buffer.from('89504e470d0a1a0a000000000000', 'hex')
 const DEFINITION = { parameters: { properties: { prompt: { type: 'string' } } }, output: { schema: { properties: { paths: { type: 'array' } } } } }
 function context(execute, names = ['image_generate']) {
   const tools = {
-    executable: name => names.includes(name) ? { ...DEFINITION, name } : undefined,
-    selectExecutor: () => ({ describe: definitions => ({ schemas: definitions }) }),
+    get: name => names.includes(name) ? { ...DEFINITION, name } : undefined,
     execute,
   }
   return { get: name => name === 'tools' ? tools : undefined }
@@ -48,16 +47,20 @@ test('tool discovery is optional, dynamic, schema-checked and alias-first; it ne
   assert.equal(imageTool({ get: () => ({ executable: () => ({}), execute() {} }) }), null)
   assert.equal(imageTool(context(() => {}, [])), null)
   const unavailable = context(() => assert.fail('discovery must not generate'))
-  unavailable.get('tools').selectExecutor = () => { throw new Error('executor unloaded') }
+  unavailable.get('tools').get = () => { throw new Error('tool root unloaded') }
   assert.equal(imageTool(unavailable), null)
+  // PTC 工具根只公布 run_code：get 取不到生图工具，也不会收到直接调用。
   const ptc = context(() => assert.fail('PTC must not receive direct image calls'))
-  ptc.get('tools').selectExecutor = () => ({ describe: () => ({ schemas: [{ name: 'run_code' }] }) })
+  ptc.get('tools').get = name => name === 'run_code' ? { name: 'run_code' } : undefined
   assert.equal(imageTool(ptc), null)
   assert.equal(imageReady({ image: { source: 'tool' } }, Boolean(imageTool(ptc))), false)
-  const restored = ctx.get('tools').selectExecutor
-  ctx.get('tools').selectExecutor = () => ({ describe() { throw new Error('runtime unloaded') } })
+  const wrongSchema = context(() => assert.fail('discovery must not generate'))
+  wrongSchema.get('tools').get = name => ({ name, parameters: { properties: { prompt: { type: 'number' } } }, output: { schema: { properties: { paths: { type: 'array' } } } } })
+  assert.equal(imageTool(wrongSchema), null)
+  const restored = ctx.get('tools').get
+  ctx.get('tools').get = () => { throw new Error('runtime unloaded') }
   assert.equal(imageTool(ctx), null)
-  ctx.get('tools').selectExecutor = restored
+  ctx.get('tools').get = restored
   assert.equal(imageTool(ctx).name, 'dsh_subscriptions_image_generate')
 })
 
@@ -133,7 +136,7 @@ test('uses public batch execution and canonical value, imports image, never pass
   assert.equal(calls, 1)
 }))
 
-test('tool errors fail closed without retries or HTTP fallback; executor incompatibility is explicit', async () => {
+test('tool errors fail closed without retries or HTTP fallback; tool-root incompatibility is explicit', async () => {
   let calls = 0
   const ctx = context(async batch => {
     calls++
@@ -142,7 +145,7 @@ test('tool errors fail closed without retries or HTTP fallback; executor incompa
   await assert.rejects(generateToolImage(ctx, {}, 'p'), e => e.permanent && /quota 429/.test(e.message))
   assert.equal(calls, 1)
   const ptc = context(async batch => ({ results: [{ callId: batch.calls[0].id, result: { isError: true, error: { message: 'unknown', info: { code: 'UNKNOWN_TOOL' } } } }] }))
-  await assert.rejects(generateToolImage(ptc, {}, 'p'), /原生工具执行器/)
+  await assert.rejects(generateToolImage(ptc, {}, 'p'), /原生工具根/)
   await assert.rejects(generateToolImage(context(async () => { throw new Error('executor missing') }), {}, 'p'), /executor missing/)
   await assert.rejects(generateToolImage(context(async () => { throw Object.freeze(new Error('frozen 429')) }), {}, 'p'), e => e.permanent && e.message === 'frozen 429')
   await assert.rejects(generateToolImage(context(async () => { throw 'plain failure' }), {}, 'p'), e => e.permanent && e.message === 'plain failure')

@@ -11,21 +11,19 @@ const SIZES = ['1024x1024', '1024x1536', '1536x1024', 'auto']
 const QUALITIES = ['low', 'medium', 'high', 'auto']
 const MAX_BYTES = 40_000_000
 
-/** 只检查公共注册/执行接口，不发请求。别名优先；还须由默认执行器声明可直接调用。 */
+/** 只检查公共注册/执行接口，不发请求。别名优先；工具根须已注册该工具且可直接调用。 */
 export function imageTool(ctx) {
   const tools = ctx.get('tools')
-  if (typeof tools?.executable !== 'function' || typeof tools?.execute !== 'function' || typeof tools?.selectExecutor !== 'function') return null
+  if (typeof tools?.get !== 'function' || typeof tools?.execute !== 'function') return null
   try {
-    const executor = tools.selectExecutor()
-    if (typeof executor?.describe !== 'function') return null
     for (const name of NAMES) {
-      const definition = tools.executable(name)
+      const definition = tools.get(name)
       if (definition?.parameters?.properties?.prompt?.type !== 'string' || definition?.output?.schema?.properties?.paths?.type !== 'array') continue
-      // PTC 只公布 run_code；不调用生图探测，不绕过默认执行器去执行工具体。
-      if (executor.describe([definition])?.schemas?.some(schema => schema.name === name)) return { tools, name }
+      // PTC 工具根只公布 run_code，get 取不到生图工具；不调用生图探测，不绕过工具根去执行工具体。
+      return { tools, name }
     }
   } catch {
-    // 执行器卸载/不可用时不影响原有 HTTP 功能；调用前仍会重新检测。
+    // 工具根卸载/不可用时不影响原有 HTTP 功能；调用前仍会重新检测。
   }
   return null
 }
@@ -62,7 +60,7 @@ async function readGeneratedImage(path, signal) {
 export async function generateToolImage(ctx, image, prompt, { signal } = {}) {
   try {
     const selected = imageTool(ctx)
-    if (!selected) throw new Error(tr('未找到订阅生图工具，或默认执行器不支持直接调用；请检查插件和执行器后刷新工作台'))
+    if (!selected) throw new Error(tr('未找到订阅生图工具，或当前工具根不支持直接调用；请检查插件后刷新工作台'))
     const args = { prompt }
     if (image.toolSize !== undefined && image.toolSize !== '') {
       if (!SIZES.includes(image.toolSize)) throw new Error(tr('订阅生图工具不支持这个尺寸'))
@@ -81,7 +79,7 @@ export async function generateToolImage(ctx, image, prompt, { signal } = {}) {
     combined.throwIfAborted()
     const result = batch.results?.find(entry => entry.callId === id)?.result
     if (result?.isError) {
-      if (result.error?.info?.code === 'UNKNOWN_TOOL') throw new Error(tr('当前工具执行器不支持直接生图调用，请使用原生工具执行器或 HTTP 生图'))
+      if (result.error?.info?.code === 'UNKNOWN_TOOL') throw new Error(tr('当前工具根不支持直接生图调用，请使用原生工具根或 HTTP 生图'))
       throw new Error(tr('生图工具失败：{reason}', { reason: String(result.error?.message ?? '').slice(0, 500) }))
     }
     const path = result?.value?.paths?.[0]
