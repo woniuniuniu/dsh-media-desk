@@ -19,7 +19,26 @@
       "inject": [
         "@deepseek-ai/dsh-client-runtime"
       ]
-    }
+    },
+    "dataDirsVersion": 2,
+    "dataDirs": [
+      {
+        "id": "media-desk-data",
+        "root": "dshHome",
+        "path": "media-desk",
+        "role": "config",
+        "label": {
+          "zh": "自媒体工作台灵感与状态",
+          "en": "Media Desk state & drafts"
+        },
+        "exclude": [
+          "automation",
+          "*.lock",
+          "*.corrupt-*",
+          "*.tmp*"
+        ]
+      }
+    ]
   },
   "engines": {
     "node": ">=20",
